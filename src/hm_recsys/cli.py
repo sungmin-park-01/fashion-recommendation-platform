@@ -7,6 +7,7 @@ from hm_recsys.config import load_config
 from hm_recsys.data.ingest import ingest_raw_csvs
 from hm_recsys.data.sample import build_sample_snapshot
 from hm_recsys.data.split import build_temporal_splits
+from hm_recsys.pipelines.evaluate import evaluate_popularity
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -81,10 +82,6 @@ def sample_command(
     typer.echo(f"Sample snapshot completed: {manifest_path}")
 
 
-if __name__ == "__main__":
-    app()
-
-
 @app.command("split")
 def split_command(
     config: Annotated[
@@ -111,3 +108,18 @@ def split_command(
     )
 
     typer.echo(f"Temporal split completed: {manifest_path}")
+
+
+@app.command("evaluate")
+def evaluate_command(
+    config: Annotated[
+        Path, typer.Option("--config", "-c", help="Evaluation configuration path.")
+    ] = Path("configs/data_small.yaml"),
+) -> None:
+    """Evaluate both popularity baselines on the validation split."""
+    output = evaluate_popularity(config)
+    typer.echo(f"Evaluation completed: {output}")
+
+
+if __name__ == "__main__":
+    app()
