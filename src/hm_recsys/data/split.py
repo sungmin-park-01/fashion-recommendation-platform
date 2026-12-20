@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,14 @@ def _display_path(path: Path) -> str:
         return str(path)
 
 
+def _date_range(transactions: pl.DataFrame) -> tuple[date, date]:
+    dates = transactions.get_column("t_dat")
+    start, end = dates.min(), dates.max()
+    if not isinstance(start, date) or not isinstance(end, date):
+        raise ValueError("Transactions contain no valid dates.")
+    return start, end
+
+
 # calculate split boundary dates
 def _compute_split_dates(
     transactions: pl.DataFrame,
@@ -33,11 +41,7 @@ def _compute_split_dates(
     validation_weeks: int,
     test_weeks: int,
 ) -> dict[str, Any]:
-    min_date = transactions.get_column("t_dat").min()
-    max_date = transactions.get_column("t_dat").max()
-
-    if min_date is None or max_date is None:
-        raise ValueError("Transactions contain no valid dates.")
+    min_date, max_date = _date_range(transactions)
 
     # split windows must be positive
     if label_weeks <= 0:
@@ -124,16 +128,14 @@ def _validate_no_leakage(
     validation = splits["validation"]
     test = splits["test"]
 
+    train_end = _date_range(train)[1]
+    label_start, label_end = _date_range(ranker_label)
+    validation_start, validation_end = _date_range(validation)
+    test_start = _date_range(test)[0]
     checks = {
-        "train_before_label": (
-            train.get_column("t_dat").max() < ranker_label.get_column("t_dat").min()
-        ),
-        "label_before_validation": (
-            ranker_label.get_column("t_dat").max() < validation.get_column("t_dat").min()
-        ),
-        "validation_before_test": (
-            validation.get_column("t_dat").max() < test.get_column("t_dat").min()
-        ),
+        "train_before_label": train_end < label_start,
+        "label_before_validation": label_end < validation_start,
+        "validation_before_test": validation_end < test_start,
     }
 
     failed = [name for name, passed in checks.items() if not passed]
@@ -303,13 +305,8 @@ def build_temporal_splits(
                 output_path,
             )
 
-            print(
-                f"[split] {name}: "
-                f"{frame.height:,} rows, "
-                f"{frame.get_column('t_dat').min()} "
-                f"to "
-                f"{frame.get_column('t_dat').max()}"
-            )
+            start, end = _date_range(frame)
+            print(f"[split] {name}: {frame.height:,} rows, {start} to {end}")
 
         # replace old output only after writing succeeds
         if output_dir.exists():
