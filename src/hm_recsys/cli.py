@@ -7,7 +7,8 @@ from hm_recsys.config import load_config
 from hm_recsys.data.ingest import ingest_raw_csvs
 from hm_recsys.data.sample import build_sample_snapshot
 from hm_recsys.data.split import build_temporal_splits
-from hm_recsys.pipelines.evaluate import evaluate_popularity
+from hm_recsys.pipelines.evaluate import evaluate_models, evaluate_popularity
+from hm_recsys.pipelines.item_to_item import train_item_to_item
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -119,6 +120,23 @@ def evaluate_command(
     """Evaluate both popularity baselines on the validation split."""
     output = evaluate_popularity(config)
     typer.echo(f"Evaluation completed: {output}")
+
+
+@app.command("train-item-to-item")
+def train_items(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Fit and save sparse item neighbors from the train split."""
+    typer.echo(train_item_to_item(config))
+
+
+@app.command("evaluate-item-to-item")
+def evaluate_items(
+    model_dir: Annotated[Path, typer.Option("--model-dir", exists=True, file_okay=False)],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Compare saved item neighbors and popularity baselines on validation."""
+    typer.echo(evaluate_models(config, model_dir))
 
 
 if __name__ == "__main__":

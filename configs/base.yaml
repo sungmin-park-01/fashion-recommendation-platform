@@ -19,3 +19,8 @@ resources:
 
 logging:
   level: INFO
+
+item_to_item:
+  top_k_neighbors: 50
+  candidates_per_user: 100
+  block_size: 128
