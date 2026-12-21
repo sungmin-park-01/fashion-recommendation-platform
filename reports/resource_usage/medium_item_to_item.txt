@@ -1,0 +1,30 @@
+{
+  "train": {
+    "command": [
+      "uv",
+      "run",
+      "hm-recsys",
+      "train-item-to-item",
+      "-c",
+      "configs/data_medium.yaml"
+    ],
+    "elapsed_seconds": 1.5786,
+    "peak_rss_bytes": 229064704,
+    "output": "artifacts/medium/item_to_item/67b72bbaaa5c4c47a6b970b9f8237987"
+  },
+  "evaluate": {
+    "command": [
+      "uv",
+      "run",
+      "hm-recsys",
+      "evaluate-item-to-item",
+      "-c",
+      "configs/data_medium.yaml",
+      "--model-dir",
+      "artifacts/medium/item_to_item/67b72bbaaa5c4c47a6b970b9f8237987"
+    ],
+    "elapsed_seconds": 1.3114,
+    "peak_rss_bytes": 224706560,
+    "output": "artifacts/medium/evaluation/96fc4e224b7141848aabf8416a81dc81"
+  }
+}

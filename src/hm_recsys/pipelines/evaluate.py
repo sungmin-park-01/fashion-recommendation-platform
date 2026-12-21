@@ -6,7 +6,9 @@ import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
 from hm_recsys.evaluation.metrics import score_user, summarize
+from hm_recsys.models.item_to_item import ItemToItem
 from hm_recsys.models.popularity import Popularity
+from hm_recsys.pipelines.item_to_item import train_digest
 
 
 def _segment(purchases: int) -> str:
@@ -20,12 +22,21 @@ def _segment(purchases: int) -> str:
 
 
 def evaluate_popularity(config_path: str | Path) -> Path:
+    return evaluate_models(config_path)
+
+
+def evaluate_models(config_path: str | Path, model_dir: Path | None = None) -> Path:
     config = load_config(config_path)
     sample = str(config["sample"]["name"])
     paths = config["paths"]
     splits = PROJECT_ROOT / str(paths["gold_dir"]) / sample / "splits"
     train = pl.scan_parquet(splits / "train.parquet")
     validation = pl.scan_parquet(splits / "validation.parquet")
+    item_model = None
+    if model_dir is not None:
+        if (model_dir / "train.sha256").read_text() != train_digest(splits / "train.parquet"):
+            raise ValueError("Model was trained on a different train split.")
+        item_model = ItemToItem.load(model_dir)
     model = Popularity.fit(train)
 
     targets = validation.group_by("customer_id").agg(pl.col("article_id").unique().alias("target"))
@@ -47,8 +58,12 @@ def evaluate_popularity(config_path: str | Path) -> Path:
         seen = set(user["seen"] or [])
         relevant = set(user["target"])
         purchases = user["purchases"] or 0
-        for name in ("global", "recent"):
-            ranking = model.recommend(seen, recent=name == "recent")
+        rankings = {
+            name: model.recommend(seen, recent=name == "recent") for name in ("global", "recent")
+        }
+        if item_model is not None:
+            rankings["item_pure"], rankings["item_filled"] = item_model.recommend(seen)
+        for name, ranking in rankings.items():
             rows.append(
                 {
                     "model": name,
