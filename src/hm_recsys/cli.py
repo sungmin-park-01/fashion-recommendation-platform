@@ -10,6 +10,7 @@ from hm_recsys.data.split import build_temporal_splits
 from hm_recsys.pipelines.als import generate_candidates, train_als
 from hm_recsys.pipelines.evaluate import evaluate_models, evaluate_popularity
 from hm_recsys.pipelines.item_to_item import train_item_to_item
+from hm_recsys.pipelines.ranking import build_ranking_dataset
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -169,6 +170,17 @@ def generate_als_command(
 ) -> None:
     """Write ranked ALS and fallback candidates in Parquet batches."""
     typer.echo(generate_candidates(config, model_dir, customers))
+
+
+@app.command("build-ranking-dataset")
+def ranking_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+    model_dir: Annotated[
+        Path | None, typer.Option("--model-dir", exists=True, file_okay=False)
+    ] = None,
+) -> None:
+    """Build a temporal ranking dataset from train-user ALS candidates."""
+    typer.echo(build_ranking_dataset(config, model_dir))
 
 
 if __name__ == "__main__":

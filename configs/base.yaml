@@ -31,3 +31,22 @@ als:
   alpha: 20
   iterations: 15
   candidate_k: 100
+
+ranking:
+  candidate_k: 100
+  recent_windows: [7, 28]
+  batch_size: 128
+  features:
+    - user_purchase_count
+    - user_recent_7d_count
+    - user_recent_28d_count
+    - user_unique_item_count
+    - user_average_price
+    - days_since_last_purchase
+    - item_recent_7d_popularity
+    - item_recent_28d_popularity
+    - item_average_price
+    - category_match
+    - price_difference
+    - als_score
+    - als_rank

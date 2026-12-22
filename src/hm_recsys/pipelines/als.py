@@ -95,10 +95,20 @@ def latency_stats(seconds: list[float]) -> dict[str, float]:
     }
 
 
-def generate_candidates(config_path: Path, model_dir: Path, customers: Path | None = None) -> Path:
+def generate_candidates(
+    config_path: Path,
+    model_dir: Path,
+    customers: Path | None = None,
+    *,
+    batch_size: int = 128,
+    candidate_k: int | None = None,
+) -> Path:
     config = load_config(config_path)
     splits, artifacts = _paths(config)
     model = ALSModel.load(model_dir, splits / "train.parquet")
+    k = model.settings.candidate_k if candidate_k is None else candidate_k
+    if not 1 <= k <= model.settings.candidate_k or batch_size < 1:
+        raise ValueError("Invalid candidate limit or batch size for the saved model.")
     users = (
         pl.scan_parquet(customers or splits / "validation.parquet")
         .select("customer_id")
@@ -116,11 +126,13 @@ def generate_candidates(config_path: Path, model_dir: Path, customers: Path | No
     with TemporaryDirectory(dir=root) as temporary:
         stage = Path(temporary) / "candidates"
         stage.mkdir()
-        for part, batch in enumerate(users.iter_slices(128)):
+        for part, batch in enumerate(users.iter_slices(batch_size)):
             rows: list[tuple[str, int, int, float | None, str]] = []
             for customer in batch["customer_id"]:
                 start = perf_counter()
                 pure, scores, fill = model.recommend(customer)
+                pure, scores = pure[:k], scores[:k]
+                fill = fill[: k - len(pure)]
                 times.append(perf_counter() - start)
                 rows.extend(
                     (customer, item, rank, score, "als")
