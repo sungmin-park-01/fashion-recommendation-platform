@@ -24,3 +24,10 @@ item_to_item:
   top_k_neighbors: 50
   candidates_per_user: 100
   block_size: 128
+
+als:
+  factors: 64
+  regularization: 0.05
+  alpha: 20
+  iterations: 15
+  candidate_k: 100

@@ -7,6 +7,7 @@ from hm_recsys.config import load_config
 from hm_recsys.data.ingest import ingest_raw_csvs
 from hm_recsys.data.sample import build_sample_snapshot
 from hm_recsys.data.split import build_temporal_splits
+from hm_recsys.pipelines.als import generate_candidates, train_als
 from hm_recsys.pipelines.evaluate import evaluate_models, evaluate_popularity
 from hm_recsys.pipelines.item_to_item import train_item_to_item
 
@@ -137,6 +138,37 @@ def evaluate_items(
 ) -> None:
     """Compare saved item neighbors and popularity baselines on validation."""
     typer.echo(evaluate_models(config, model_dir))
+
+
+@app.command("train-als")
+def train_als_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Train CPU ALS on binary train interactions."""
+    typer.echo(train_als(config))
+
+
+@app.command("evaluate-als")
+def evaluate_als_command(
+    model_dir: Annotated[Path, typer.Option("--model-dir", exists=True, file_okay=False)],
+    item_model_dir: Annotated[Path, typer.Option("--item-model-dir", exists=True, file_okay=False)],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Compare six candidate rankings on the validation split."""
+    typer.echo(evaluate_models(config, item_model_dir, als_dir=model_dir))
+
+
+@app.command("generate-als-candidates")
+def generate_als_command(
+    model_dir: Annotated[Path, typer.Option("--model-dir", exists=True, file_okay=False)],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+    customers: Annotated[
+        Path | None,
+        typer.Option(help="Recipient Parquet with customer_id. Defaults to validation users."),
+    ] = None,
+) -> None:
+    """Write ranked ALS and fallback candidates in Parquet batches."""
+    typer.echo(generate_candidates(config, model_dir, customers))
 
 
 if __name__ == "__main__":
