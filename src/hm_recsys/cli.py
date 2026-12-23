@@ -183,5 +183,38 @@ def ranking_command(
     typer.echo(build_ranking_dataset(config, model_dir))
 
 
+@app.command("train-ranker")
+def train_ranker_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+    dataset_dir: Annotated[Path | None, typer.Option("--dataset-dir")] = None,
+) -> None:
+    """Fit and compare baseline and compact LambdaRank models."""
+    from hm_recsys.pipelines.ranker import train_rankers
+
+    typer.echo(train_rankers(config, dataset_dir))
+
+
+@app.command("evaluate-ranker")
+def evaluate_ranker_command(
+    model_dir: Annotated[Path, typer.Option("--model-dir", exists=True)],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Evaluate a saved ranker on its frozen validation candidates."""
+    from hm_recsys.pipelines.ranker import evaluate_saved
+
+    typer.echo(evaluate_saved(config, model_dir))
+
+
+@app.command("rerank")
+def rerank_command(
+    model_dir: Annotated[Path, typer.Option("--model-dir", exists=True)],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
+) -> None:
+    """Score saved validation candidates and write constrained recommendations."""
+    from hm_recsys.pipelines.ranker import evaluate_saved
+
+    typer.echo(evaluate_saved(config, model_dir) / "reranked_recommendations.parquet")
+
+
 if __name__ == "__main__":
     app()

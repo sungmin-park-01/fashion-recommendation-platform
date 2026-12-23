@@ -12,7 +12,8 @@ import psutil  # type: ignore[import-untyped]
 class ResourceMonitor:
     """Measure process RSS and system swap while native operations run."""
 
-    def __init__(self) -> None:
+    def __init__(self, hard_limit_gb: float = 12) -> None:
+        self.stop_bytes = int((hard_limit_gb - 0.5) * 1_000_000_000)
         self.process = psutil.Process()
         self.started = monotonic()
         self.before = self.after = int(psutil.swap_memory().used)
@@ -31,8 +32,8 @@ class ResourceMonitor:
             self.high_since = None
         elif self.high_since is None:
             self.high_since = monotonic()
-        if self.peak >= 11_500_000_000:
-            raise MemoryError("Process RSS reached the 11.5 GB stop threshold.")
+        if self.peak >= self.stop_bytes:
+            raise MemoryError(f"Process RSS reached the {self.stop_bytes}-byte stop threshold.")
         if self.high_since is not None and monotonic() - self.high_since >= 5:
             raise MemoryError("System swap grew by at least 2 GB for five seconds.")
 
