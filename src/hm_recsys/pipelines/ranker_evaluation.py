@@ -7,7 +7,7 @@ import lightgbm as lgb
 import numpy as np
 import polars as pl
 
-from hm_recsys.evaluation.metrics import score_user, summarize
+from hm_recsys.evaluation.metrics import USER_METRICS, eligible_metrics, score_user, summarize
 from hm_recsys.models.ranker import matrix, ordered_scores, select_positions
 from hm_recsys.pipelines.evaluate import _segment
 
@@ -53,6 +53,10 @@ def evaluate(
     booster: lgb.Booster, inputs: Path, output: Path, config: dict[str, Any], catalog: int
 ) -> dict[str, Any]:
     truth = pl.read_parquet(inputs / "truth.parquet")
+    catalog_path = inputs / "validation_als/items.parquet"
+    catalog_items = (
+        set(pl.read_parquet(catalog_path)["article_id"]) if catalog_path.exists() else None
+    )
     rows = pl.scan_parquet(inputs / "validation.parquet")
     rules = config["reranking"]
     threads = config["resources"]["threads"]
@@ -132,6 +136,11 @@ def evaluate(
                         actual_pairs=len(relevant),
                         candidate_ndcg=score_user(top, hits)["ndcg_at_10"] if hits else None,
                         **metrics,
+                        **(
+                            eligible_metrics(top, hits, relevant & catalog_items - seen)
+                            if catalog_items is not None
+                            else {}
+                        ),
                         **list_metrics(
                             top,
                             [products[i] for i in positions],
@@ -155,7 +164,15 @@ def evaluate(
         )
         pl.DataFrame(
             batch_scores,
-            schema_overrides={"top_10": pl.List(pl.Int32), "candidate_ndcg": pl.Float64},
+            schema_overrides={
+                "top_10": pl.List(pl.Int32),
+                "candidate_ndcg": pl.Float64,
+                **(
+                    {f"eligible_{k}": pl.Float64 for k in USER_METRICS}
+                    if catalog_items is not None
+                    else {}
+                ),
+            },
         ).write_parquet(parts / f"user-{part}.parquet")
     pred = pl.scan_parquet(parts / "pred-*.parquet").sort("user_idx", "ranking_rank")
     pred.sink_parquet(output / "validation_predictions.parquet")
@@ -170,6 +187,7 @@ def evaluate(
         keys = ["model", "segment"] if segmented else ["model"]
         extra = scores_df.group_by(keys).agg(
             pl.col(*EXTRA).mean(),
+            pl.col("^eligible_.*$").mean(),
             pl.col("candidate_hit").sum().alias("candidate_hit_users"),
             pl.col("ndcg_at_10").filter(pl.col("candidate_hit")).mean().alias("ndcg_hit_users"),
             pl.col("candidate_ndcg").mean().alias("candidate_ndcg_hit_users"),

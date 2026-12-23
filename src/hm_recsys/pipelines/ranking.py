@@ -10,7 +10,7 @@ import polars as pl
 from hm_recsys.config import PROJECT_ROOT, load_config
 from hm_recsys.monitoring.ranking import ResourceMonitor
 from hm_recsys.pipelines.als import generate_candidates, train_als
-from hm_recsys.pipelines.item_to_item import train_digest
+from hm_recsys.pipelines.item_to_item import snapshot_id, train_digest
 
 FEATURES = {
     "user_purchase_count": pl.Int32,
@@ -41,13 +41,30 @@ def count(frame: pl.LazyFrame) -> int:
     return int(frame.select(pl.len()).collect(engine="streaming").item())
 
 
-def checked_mapping(silver: Path, raw: str, idx: str, pairs: pl.LazyFrame) -> pl.LazyFrame:
-    mapping = pl.read_parquet(silver / f"{idx.split('_')[0]}_mapping.parquet").select(
+def checked_mapping(
+    silver: Path,
+    raw: str,
+    idx: str,
+    pairs: pl.LazyFrame,
+    *,
+    evaluation_users: bool = False,
+    allow_unmapped: bool = False,
+) -> pl.LazyFrame:
+    filename = "evaluation_users" if evaluation_users else f"{idx.split('_')[0]}_mapping"
+    mapping = pl.read_parquet(silver / f"{filename}.parquet").select(
         raw, pl.col(idx).cast(pl.Int32)
     )
     if any(s.null_count() or s.n_unique() != mapping.height for s in mapping):
         raise ValueError(f"Invalid Silver mapping for {raw}.")
-    if count(pairs.select(raw, idx).unique().join(mapping.lazy(), on=[raw, idx], how="anti")):
+    refs = (
+        pairs.select(raw, idx)
+        .unique()
+        .join(mapping.lazy().rename({idx: "_expected"}), on=raw, how="left")
+    )
+    invalid = pl.col(idx).ne_missing(pl.col("_expected"))
+    if not allow_unmapped:
+        invalid |= pl.col("_expected").is_null()
+    if count(refs.filter(invalid)):
         raise ValueError(f"Split IDs disagree with Silver mapping for {raw}.")
     return mapping.lazy()
 
@@ -67,7 +84,7 @@ def feature_tables(
                 expr.alias(f"user_recent_{d}d_count")
                 for d, expr in zip(windows, recent, strict=True)
             ),
-            pl.col("item_idx").n_unique().alias("user_unique_item_count"),
+            pl.col("article_id").n_unique().alias("user_unique_item_count"),
             pl.col("price").mean().alias("user_average_price"),
             (pl.lit(cutoff) - pl.col("t_dat").max())
             .dt.total_days()
@@ -193,6 +210,11 @@ def build_ranking_dataset(config_path: Path, model_dir: Path | None = None) -> P
     label = pl.scan_parquet(root / "splits/ranker_label.parquet")
     manifest = json.loads((manifests / f"{name}_temporal_split.json").read_text())
     snapshot = json.loads((manifests / f"{name}_snapshot.json").read_text())
+    if "split_dates" in snapshot and (
+        snapshot_id(train_path.parent) != snapshot["snapshot_id"]
+        or manifest.get("snapshot_id") != snapshot["snapshot_id"]
+    ):
+        raise ValueError("Split and snapshot mismatch.")
     cutoff, end = (
         date.fromisoformat(manifest["boundaries"][key])
         for key in ("label_start", "validation_start")
@@ -224,14 +246,14 @@ def build_ranking_dataset(config_path: Path, model_dir: Path | None = None) -> P
             recipients = train.select("customer_id").unique()
             if count(recipients) > 20_000:
                 raise ValueError("Train recipients exceed the 20,000-user limit.")
-            pairs = pl.concat(
-                [
-                    train.select("customer_id", "article_id", *KEYS),
-                    label.select("customer_id", "article_id", *KEYS),
-                ]
+            refs = pl.concat([train, label])
+            temporal = "split_dates" in snapshot
+            user_map = checked_mapping(
+                silver, "customer_id", "user_idx", refs, evaluation_users=temporal
             )
-            user_map = checked_mapping(silver, "customer_id", "user_idx", pairs)
-            item_map = checked_mapping(silver, "article_id", "item_idx", pairs)
+            item_map = checked_mapping(
+                silver, "article_id", "item_idx", refs, allow_unmapped=temporal
+            )
             digest = train_digest(train_path)
             if model_dir is None:
                 models = PROJECT_ROOT / paths["artifact_dir"] / name / "als"
@@ -240,6 +262,7 @@ def build_ranking_dataset(config_path: Path, model_dir: Path | None = None) -> P
                         p.parent
                         for p in sorted(models.glob("*/train.sha256"))
                         if p.read_text() == digest
+                        and snapshot_id(p.parent) == snapshot_id(train_path.parent)
                         and json.loads((p.parent / "model.json").read_text())["settings"][
                             "candidate_k"
                         ]
@@ -272,7 +295,13 @@ def build_ranking_dataset(config_path: Path, model_dir: Path | None = None) -> P
             ordered = pl.scan_parquet(intermediate)
             missing = ordered.select(pl.col("missing_category").sum()).collect().item()
             ordered.drop("missing_category").sink_parquet(path)
-            stats = quality(pl.scan_parquet(path), count(candidates), k, count(labels), train)
+            stats = quality(
+                pl.scan_parquet(path),
+                count(candidates),
+                k,
+                count(label.select("customer_id", "article_id").unique()),
+                train,
+            )
             if train_digest(train_path) != digest:
                 raise ValueError("Train split changed during ranking generation.")
         schema = {f: str(t) for f, t in pl.read_parquet_schema(path).items()}

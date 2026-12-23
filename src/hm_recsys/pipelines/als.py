@@ -12,7 +12,7 @@ import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
 from hm_recsys.models.als import ALSModel, ALSSettings
-from hm_recsys.pipelines.item_to_item import train_digest
+from hm_recsys.pipelines.item_to_item import bind_model_snapshot, train_digest
 
 CANDIDATE_SCHEMA = {
     "customer_id": pl.String,
@@ -62,6 +62,7 @@ def train_als(config_path: Path) -> Path:
     with TemporaryDirectory(dir=root) as temp:
         stage = Path(temp) / "model"
         model.save(stage, digest)
+        bind_model_snapshot(train, stage)
         probe = model.users["customer_id"][0]
         expected = model.recommend(probe)
         stats = dict(

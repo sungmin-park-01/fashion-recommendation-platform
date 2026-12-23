@@ -1,0 +1,5 @@
+extends: data_small.yaml
+sample:
+  name: small_temporal
+split:
+  end_date: "2020-09-22"

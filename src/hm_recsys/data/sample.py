@@ -4,21 +4,14 @@ import hashlib
 import json
 import shutil
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
-
-OUTPUT_FILES = (
-    "transactions.parquet",
-    "customers.parquet",
-    "articles.parquet",
-    "user_mapping.parquet",
-    "item_mapping.parquet",
-)
+from hm_recsys.data.split import _compute_split_dates, snapshot_identity
 
 
 def _resolve_project_path(value: str) -> Path:
@@ -132,30 +125,6 @@ def _build_mappings(transactions: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFr
     )
 
     return user_mapping, item_mapping
-
-
-def _build_snapshot_id(
-    *,
-    name: str,
-    seed: int,
-    user_mapping: pl.DataFrame,
-    item_mapping: pl.DataFrame,
-    transaction_count: int,
-) -> str:
-    digest = hashlib.sha256()
-    digest.update(name.encode("utf-8"))
-    digest.update(str(seed).encode("utf-8"))
-    digest.update(str(transaction_count).encode("utf-8"))
-
-    for customer_id in user_mapping.get_column("customer_id"):
-        digest.update(str(customer_id).encode("utf-8"))
-        digest.update(b"\n")
-
-    for article_id in item_mapping.get_column("article_id"):
-        digest.update(str(article_id).encode("utf-8"))
-        digest.update(b"\n")
-
-    return f"{name}-{digest.hexdigest()[:12]}"
 
 
 def _validate_snapshot(
@@ -280,10 +249,22 @@ def build_sample_snapshot(
         if transactions.is_empty():
             raise RuntimeError("No transactions found for the sampled users.")
 
-        print(f"[sample] Selecting up to {max_items:,} most-used items")
-        selected_items = _select_top_items(transactions, max_items)
-        transactions = transactions.join(selected_items, on="article_id", how="inner")
-        transactions = _cap_transactions(transactions, max_transactions)
+        split = config["split"]
+        dates = _compute_split_dates(
+            transactions,
+            label_weeks=split["label_weeks"],
+            validation_weeks=split["validation_weeks"],
+            test_weeks=split["test_weeks"],
+            end_date=date.fromisoformat(str(split["end_date"])) if "end_date" in split else None,
+        )
+        future = transactions.filter(pl.col("t_dat") >= dates["label_start"])
+        history = transactions.filter(pl.col("t_dat") < dates["label_start"])
+        if future.height + history.height != transactions.height:
+            raise ValueError("Transactions contain missing dates.")
+        selected_items = _select_top_items(history, max_items)
+        transactions = _cap_transactions(
+            history.join(selected_items, on="article_id", how="semi"), max_transactions
+        )
 
         if transactions.is_empty():
             raise RuntimeError("No transactions remain after applying item and row limits.")
@@ -302,7 +283,7 @@ def build_sample_snapshot(
                 "price",
                 "sales_channel_id",
             )
-            .sort("user_idx", "t_dat", "item_idx")
+            .sort("user_idx", "t_dat", "item_idx", "sales_channel_id", "price")
         )
 
         customers = (
@@ -330,8 +311,29 @@ def build_sample_snapshot(
             max_transactions=max_transactions,
         )
 
+        # Cold recipients have separate evaluation IDs after the train user range.
+        cold = sampled_users.join(user_mapping, on="customer_id", how="anti").sort("customer_id")
+        evaluation_users = pl.concat(
+            [
+                user_mapping,
+                cold.with_row_index("user_idx", offset=user_mapping.height).with_columns(
+                    pl.col("user_idx").cast(pl.Int32)
+                ),
+            ]
+        )
+        future = (
+            future.join(evaluation_users, on="customer_id", how="left", validate="m:1")
+            .join(item_mapping, on="article_id", how="left", validate="m:1")
+            .select(transactions.columns)
+            .sort("t_dat", "customer_id", "article_id", "sales_channel_id", "price")
+        )
+        if future["user_idx"].null_count():
+            raise ValueError("Future purchases must belong to the sampled cohort.")
         frames = {
             "transactions.parquet": transactions,
+            "future.parquet": future,
+            "evaluation_users.parquet": evaluation_users,
+            "prelimit_items.parquet": history.select("article_id").unique().sort("article_id"),
             "customers.parquet": customers,
             "articles.parquet": articles,
             "user_mapping.parquet": user_mapping,
@@ -346,13 +348,12 @@ def build_sample_snapshot(
                 f"{frame.height:,} rows, {output_path.stat().st_size / (1024**2):.1f} MiB"
             )
 
-        snapshot_id = _build_snapshot_id(
-            name=name,
-            seed=seed,
-            user_mapping=user_mapping,
-            item_mapping=item_mapping,
-            transaction_count=transactions.height,
-        )
+        split_dates = {k: str(v) for k, v in dates.items()}
+        hashes = {}
+        for filename in frames:
+            with (temporary_dir / filename).open("rb") as stream:
+                hashes[filename] = hashlib.file_digest(stream, "sha256").hexdigest()
+        snapshot_id = snapshot_identity(name, seed, split_dates, hashes)
 
         if output_dir.exists():
             shutil.rmtree(output_dir)
@@ -360,6 +361,9 @@ def build_sample_snapshot(
 
         manifest = {
             "stage": "sample_snapshot",
+            "split_dates": split_dates,
+            "split_config": split,
+            "sha256": hashes,
             "snapshot_id": snapshot_id,
             "name": name,
             "created_at_utc": datetime.now(UTC).isoformat(),
@@ -386,7 +390,7 @@ def build_sample_snapshot(
                     "rows": frames[filename].height,
                     "size_bytes": (output_dir / filename).stat().st_size,
                 }
-                for filename in OUTPUT_FILES
+                for filename in frames
             },
             "validation": validation,
             "elapsed_seconds": round(time.perf_counter() - started_at, 3),

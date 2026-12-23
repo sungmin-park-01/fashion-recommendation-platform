@@ -1,0 +1,5 @@
+extends: data_medium.yaml
+sample:
+  name: medium_temporal
+split:
+  end_date: "2020-09-22"

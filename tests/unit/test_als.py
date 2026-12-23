@@ -94,3 +94,17 @@ def test_candidate_files_metrics_and_latency(tmp_path: Path) -> None:
     assert overall.height == 6
     assert overall.filter(pl.col("model") == "als_filled")["recall_at_100"].item() == 1
     assert overall.filter(pl.col("model") == "als_pure")["recall_at_100"].item() == 0.5
+
+
+def test_same_train_bytes_from_another_snapshot_rejected(tmp_path: Path) -> None:
+    from hm_recsys.pipelines.item_to_item import bind_model_snapshot, check_model_snapshot
+
+    train = tmp_path / "train.parquet"
+    model = tmp_path / "model"
+    model.mkdir()
+    (tmp_path / "snapshot_id").write_text("first")
+    bind_model_snapshot(train, model)
+    check_model_snapshot(train, model)
+    (tmp_path / "snapshot_id").write_text("changed-future")
+    with pytest.raises(ValueError, match="snapshot"):
+        check_model_snapshot(train, model)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from datetime import date, timedelta
@@ -25,6 +26,11 @@ def _display_path(path: Path) -> str:
         return str(path)
 
 
+def snapshot_identity(name: str, seed: int, dates: dict[str, str], hashes: dict[str, str]) -> str:
+    identity = json.dumps([seed, dates, hashes], sort_keys=True).encode()
+    return f"{name}-{hashlib.sha256(identity).hexdigest()[:16]}"
+
+
 def _date_range(transactions: pl.DataFrame) -> tuple[date, date]:
     dates = transactions.get_column("t_dat")
     start, end = dates.min(), dates.max()
@@ -40,8 +46,14 @@ def _compute_split_dates(
     label_weeks: int,
     validation_weeks: int,
     test_weeks: int,
+    end_date: date | None = None,
 ) -> dict[str, Any]:
     min_date, max_date = _date_range(transactions)
+
+    if end_date is not None:
+        if max_date > end_date:
+            raise ValueError("Transactions exceed the configured experiment horizon.")
+        max_date = end_date
 
     # split windows must be positive
     if label_weeks <= 0:
@@ -247,19 +259,33 @@ def build_temporal_splits(
 
     test_weeks = int(split_config["test_weeks"])
 
-    # calculate boundaries
-    dates = _compute_split_dates(
-        transactions,
-        label_weeks=label_weeks,
-        validation_weeks=validation_weeks,
-        test_weeks=test_weeks,
-    )
-
-    # create four time-based splits
-    splits = _split_transactions(
-        transactions,
-        dates,
-    )
+    snapshot_path = manifest_dir / f"{sample_name}_snapshot.json"
+    snapshot = json.loads(snapshot_path.read_text()) if snapshot_path.exists() else {}
+    if transactions_path.with_name("future.parquet").exists() and "split_dates" not in snapshot:
+        raise ValueError("Missing frozen snapshot metadata.")
+    if "split_dates" in snapshot:
+        expected_id = snapshot_identity(
+            sample_name, snapshot["random_seed"], snapshot["split_dates"], snapshot["sha256"]
+        )
+        if expected_id != snapshot["snapshot_id"]:
+            raise ValueError("Snapshot fingerprint disagrees with the frozen metadata.")
+        for filename, expected in snapshot["sha256"].items():
+            with (transactions_path.parent / filename).open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                    raise ValueError(f"Snapshot fingerprint mismatch for {filename}.")
+        dates = {k: date.fromisoformat(v) for k, v in snapshot["split_dates"].items()}
+        if snapshot["split_config"] != split_config:
+            raise ValueError("Split configuration disagrees with the frozen snapshot.")
+        future = pl.read_parquet(transactions_path.with_name("future.parquet"))
+        transactions = pl.concat([transactions, future])
+    else:
+        dates = _compute_split_dates(
+            transactions,
+            label_weeks=label_weeks,
+            validation_weeks=validation_weeks,
+            test_weeks=test_weeks,
+        )
+    splits = _split_transactions(transactions, dates)
 
     # basic validation
     _validate_non_empty(splits)
@@ -296,6 +322,8 @@ def build_temporal_splits(
     )
 
     try:
+        if "split_dates" in snapshot:
+            (temporary_dir / "snapshot_id").write_text(snapshot["snapshot_id"])
         # save each split
         for name, frame in splits.items():
             output_path = temporary_dir / f"{name}.parquet"
@@ -317,6 +345,7 @@ def build_temporal_splits(
         # record split information
         metadata = {
             "stage": "temporal_split",
+            "snapshot_id": snapshot.get("snapshot_id"),
             "sample": sample_name,
             "config_path": str(config_path),
             "source": _display_path(transactions_path),

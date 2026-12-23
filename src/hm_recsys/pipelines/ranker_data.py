@@ -8,7 +8,7 @@ import polars as pl
 from hm_recsys.config import PROJECT_ROOT
 from hm_recsys.models.als import ALSModel, ALSSettings
 from hm_recsys.pipelines.als import CANDIDATE_SCHEMA
-from hm_recsys.pipelines.item_to_item import train_digest
+from hm_recsys.pipelines.item_to_item import check_model_snapshot, train_digest
 from hm_recsys.pipelines.ranking import (
     FEATURES,
     KEYS,
@@ -70,23 +70,39 @@ def training_groups(rows: pl.LazyFrame) -> tuple[pl.DataFrame, dict[str, Any]]:
     )
 
 
-def label_coverage(train: pl.LazyFrame, labels: pl.LazyFrame, rows: pl.LazyFrame) -> dict[str, Any]:
-    pairs = labels.select(KEYS).unique()
-    hits = rows.filter(pl.col("target") == 1).select(KEYS)
-    actual = rows.select(KEYS).join(pairs, on=KEYS, how="semi")
+def label_coverage(
+    train: pl.LazyFrame,
+    labels: pl.LazyFrame,
+    rows: pl.LazyFrame,
+    prelimit: pl.LazyFrame | None = None,
+    *,
+    fallback: bool = False,
+) -> dict[str, Any]:
+    keys = ["customer_id", "article_id"] if prelimit is not None else KEYS
+    pairs = labels.select(keys).unique()
+    hits = rows.filter(pl.col("target") == 1).select(keys)
+    actual = rows.select(keys).join(pairs, on=keys, how="semi")
     n = count(hits)
-    if count(actual) != n or count(hits.join(pairs, on=KEYS, how="anti")):
+    if count(actual) != n or count(hits.join(pairs, on=keys, how="anti")):
         raise ValueError("Stage 9 targets disagree with label pairs.")
-    remaining = pairs.join(hits, on=KEYS, how="anti")
+    remaining = pairs.join(hits, on=keys, how="anti")
     total = count(pairs)
     stats = {}
-    for reason, keys in [("cold_user", ["user_idx"]), ("cold_item", ["item_idx"])]:
-        known = train.select(keys).unique()
-        stats[reason] = count(remaining.join(known, on=keys, how="anti"))
-        remaining = remaining.join(known, on=keys, how="semi")
-    seen = train.select(KEYS).unique()
-    stats["previously_purchased"] = count(remaining.join(seen, on=KEYS, how="semi"))
-    missed = count(remaining.join(seen, on=KEYS, how="anti"))
+    if not fallback:
+        users = train.select(keys[0]).unique()
+        stats["cold_user"] = count(remaining.join(users, on=keys[0], how="anti"))
+        remaining = remaining.join(users, on=keys[0], how="semi")
+    catalog = train.select(keys[1]).unique()
+    outside = remaining.join(catalog, on=keys[1], how="anti")
+    if prelimit is None:
+        stats["cold_item"] = count(outside)
+    else:
+        stats["cold_item"] = count(outside.join(prelimit, on=keys[1], how="anti"))
+        stats["catalog_excluded"] = count(outside.join(prelimit, on=keys[1], how="semi"))
+    remaining = remaining.join(catalog, on=keys[1], how="semi")
+    seen = train.select(keys).unique()
+    stats["previously_purchased"] = count(remaining.join(seen, on=keys, how="semi"))
+    missed = count(remaining.join(seen, on=keys, how="anti"))
     stats["eligible_als_miss"] = missed
     if sum(stats.values()) + n != total:
         raise ValueError("Label coverage counts disagree.")
@@ -96,7 +112,7 @@ def label_coverage(train: pl.LazyFrame, labels: pl.LazyFrame, rows: pl.LazyFrame
         included=n,
         eligible=n + missed,
         overall_rate=n / total,
-        eligible_rate=n / (n + missed),
+        eligible_rate=n / (n + missed) if n + missed else None,
     )
 
 
@@ -134,6 +150,7 @@ def prepare(
     ]:
         validate_period(frame, lo, hi, manifest["splits"][key]["rows"])
     als = Path(meta["als_model"])
+    check_model_snapshot(train_path, als)
     digest = train_digest(train_path)
     expected_schema = {k: str(v) for k, v in FEATURES.items()}
     actual_schema = {k: str(v) for k, v in rows.collect_schema().items()}
@@ -163,20 +180,31 @@ def prepare(
         or stats["effective_groups"] != meta["users_with_both"]
     ):
         raise ValueError("Stage 9 target distribution mismatch.")
-    coverage = label_coverage(train, label, rows)
     history = pl.concat([train, label])
     silver = PROJECT_ROOT / paths["silver_dir"] / name
-    refs = pl.concat([history, valid]).select("customer_id", "article_id", *KEYS)
-    um = checked_mapping(silver, "customer_id", "user_idx", refs)
-    im = checked_mapping(silver, "article_id", "item_idx", refs)
+    refs = pl.concat([history, valid])
+    temporal = "split_dates" in snapshot
+    um = checked_mapping(silver, "customer_id", "user_idx", refs, evaluation_users=temporal)
+    im = checked_mapping(silver, "article_id", "item_idx", refs, allow_unmapped=temporal)
+    prelimit = None
+    if "split_dates" in snapshot:
+        if manifest.get("snapshot_id") != snapshot["snapshot_id"]:
+            raise ValueError("Split and snapshot mismatch.")
+        prelimit = pl.scan_parquet(silver / "prelimit_items.parquet")
+        coverage = label_coverage(
+            train, label, rows.join(um, on="user_idx").join(im, on="item_idx"), prelimit
+        )
+    else:
+        coverage = label_coverage(train, label, rows)
+    model_history = history.filter(pl.col("item_idx").is_not_null())
     history_path = stage / "history.parquet"
-    history.sink_parquet(history_path)
+    model_history.sink_parquet(history_path)
     settings = ALSSettings(
         **config["als"],
         random_state=config["project"]["random_seed"],
         num_threads=config["resources"]["threads"],
     )
-    model = ALSModel.fit(history, settings)
+    model = ALSModel.fit(model_history, settings)
     model.save(stage / "validation_als", train_digest(history_path))
     catalog = len(model.global_items)
     recipients = valid.select("customer_id").unique().sort("customer_id").collect()
@@ -227,7 +255,24 @@ def prepare(
         on="user_idx",
         how="left",
     ).sort("user_idx").sink_parquet(stage / "truth.parquet")
+    truth = pl.scan_parquet(stage / "truth.parquet")
+    if count(truth) != recipients.height or count(truth.explode("relevant")) != count(
+        valid.select("customer_id", "article_id").unique()
+    ):
+        raise ValueError("Validation ground truth lost raw purchase pairs.")
+    validation_coverage = {}
+    if prelimit is not None:
+        valid_rows = pl.scan_parquet(stage / "validation.parquet").join(um, on="user_idx")
+        validation_coverage = label_coverage(
+            model_history, valid, valid_rows, prelimit, fallback=True
+        )
+        validation_coverage["cold_users"] = count(
+            recipients.lazy().join(
+                model_history.select("customer_id").unique(), on="customer_id", how="anti"
+            )
+        )
     return training, dict(
+        validation_coverage=validation_coverage,
         dataset=name,
         snapshot_id=meta["snapshot_id"],
         train_sha256=digest,

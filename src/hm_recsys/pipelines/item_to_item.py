@@ -14,6 +14,22 @@ def train_digest(path: Path) -> str:
         return file_digest(stream, "sha256").hexdigest()
 
 
+def snapshot_id(directory: Path) -> str | None:
+    path = directory / "snapshot_id"
+    return path.read_text() if path.exists() else None
+
+
+def bind_model_snapshot(train: Path, model: Path) -> None:
+    identity = snapshot_id(train.parent)
+    if identity is not None:
+        (model / "snapshot_id").write_text(identity)
+
+
+def check_model_snapshot(train: Path, model: Path) -> None:
+    if snapshot_id(train.parent) != snapshot_id(model):
+        raise ValueError("Model and dataset snapshot IDs disagree.")
+
+
 def train_item_to_item(config_path: str | Path) -> Path:
     config = load_config(config_path)
     sample = str(config["sample"]["name"])
@@ -28,6 +44,7 @@ def train_item_to_item(config_path: str | Path) -> Path:
     with TemporaryDirectory(dir=root) as temp:
         stage = Path(temp) / "model"
         model.save(stage)
+        bind_model_snapshot(train, stage)
         (stage / "train.sha256").write_text(digest, encoding="ascii")
         stage.rename(output)
     return output

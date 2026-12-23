@@ -5,12 +5,12 @@ from uuid import uuid4
 import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
-from hm_recsys.evaluation.metrics import USER_METRICS, score_user, summarize
+from hm_recsys.evaluation.metrics import USER_METRICS, eligible_metrics, score_user, summarize
 from hm_recsys.models.als import ALSModel
 from hm_recsys.models.item_to_item import ItemToItem
 from hm_recsys.models.popularity import Popularity
 from hm_recsys.pipelines.als import report
-from hm_recsys.pipelines.item_to_item import train_digest
+from hm_recsys.pipelines.item_to_item import check_model_snapshot, train_digest
 
 
 def _segment(purchases: int) -> str:
@@ -38,12 +38,14 @@ def evaluate_models(
     validation = pl.scan_parquet(splits / "validation.parquet")
     item_model = None
     if model_dir is not None:
+        check_model_snapshot(splits / "train.parquet", model_dir)
         if (model_dir / "train.sha256").read_text() != train_digest(splits / "train.parquet"):
             raise ValueError("Model was trained on a different train split.")
         item_model = ItemToItem.load(model_dir)
     als = ALSModel.load(als_dir, splits / "train.parquet") if als_dir else None
     model = Popularity.fit(train)
 
+    catalog_items = set(model.global_items)
     targets = validation.group_by("customer_id").agg(pl.col("article_id").unique().alias("target"))
     history = (
         train.join(targets.select("customer_id"), on="customer_id", how="semi")
@@ -89,17 +91,28 @@ def evaluate_models(
                             "recommended_count": len(ranking),
                             "top_10": ranking[:10],
                             **score_user(ranking, relevant),
+                            **eligible_metrics(
+                                ranking, set(ranking[:100]), relevant & catalog_items - seen
+                            ),
                         }
                     )
 
-            scores = pl.DataFrame(rows, schema_overrides={"top_10": pl.List(pl.Int32)})
+            scores = pl.DataFrame(
+                rows,
+                schema_overrides={
+                    "top_10": pl.List(pl.Int32),
+                    **{f"eligible_{k}": pl.Float64 for k in USER_METRICS},
+                },
+            )
             scores.write_parquet(Path(temporary) / f"part-{part:05}.parquet")
         pl.scan_parquet(Path(temporary) / "part-*.parquet").sink_parquet(stage / "per_user.parquet")
-        scores = pl.read_parquet(
-            stage / "per_user.parquet", columns=["model", "segment", "top_10", *USER_METRICS]
-        )
+        scores = pl.read_parquet(stage / "per_user.parquet")
         for filename, by_segment in [("overall.csv", False), ("segments.csv", True)]:
             summary = summarize(scores, len(model.global_items), by_segment=by_segment)
+            keys = ["model", "segment"] if by_segment else ["model"]
+            summary = summary.join(
+                scores.group_by(keys).agg(pl.col("^eligible_.*$").mean()), on=keys
+            )
             summary.write_csv(stage / filename)
         stage.rename(output)
     if als_dir is not None:
