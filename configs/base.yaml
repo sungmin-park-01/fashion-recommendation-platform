@@ -17,6 +17,11 @@ resources:
   project_hard_stop_memory_gb: 14
   threads: 4
 
+split:
+  label_weeks: 2
+  validation_weeks: 2
+  test_weeks: 2
+
 logging:
   level: INFO
 

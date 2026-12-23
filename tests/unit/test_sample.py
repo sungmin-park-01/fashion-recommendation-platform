@@ -20,6 +20,12 @@ def _write_config(root: Path) -> Path:
     }
     small_config = {
         "extends": "base.yaml",
+        "split": {
+            "end_date": "2020-02-15",
+            "label_weeks": 1,
+            "validation_weeks": 1,
+            "test_weeks": 1,
+        },
         "sample": {
             "name": "small",
             "users": 4,
@@ -137,3 +143,72 @@ def test_build_sample_snapshot_is_valid_and_reproducible(tmp_path: Path) -> None
     assert manifest_first["snapshot_id"] == manifest_second["snapshot_id"]
     assert user_mapping_first.equals(user_mapping_second)
     assert item_mapping_first.equals(item_mapping_second)
+
+
+def test_fixed_cutoff_isolates_history_and_preserves_raw_truth(tmp_path: Path) -> None:
+    from datetime import date
+
+    import pytest
+
+    from hm_recsys.data.split import build_temporal_splits
+    from hm_recsys.models.popularity import Popularity
+    from hm_recsys.pipelines.ranking import feature_tables
+
+    config_path = _write_config(tmp_path)
+    config = yaml.safe_load(config_path.read_text())
+    config["paths"] = {"gold_dir": str(tmp_path / "gold")}
+    config["sample"].update(users=6, max_items=2, max_transactions=4)
+    config_path.write_text(yaml.safe_dump(config))
+    _write_bronze_data(tmp_path)
+    path = tmp_path / "bronze/transactions.parquet"
+    original = pl.read_parquet(path)
+    cutoff = date(2020, 1, 26)
+    future = original.head(3).with_columns(
+        pl.Series("t_dat", [cutoff, date(2020, 2, 2), date(2020, 2, 9)]),
+        pl.lit("customer-5").alias("customer_id"),
+        pl.lit(999, dtype=original.schema["article_id"]).alias("article_id"),
+    )
+    silver = tmp_path / "silver/small"
+    features = pl.DataFrame({"article_id": [101, 102], "product_type_no": [1, 2]}).lazy()
+
+    def build(extra: pl.DataFrame) -> tuple[str, list[pl.DataFrame], list[int]]:
+        pl.concat([original, extra]).write_parquet(path)
+        manifest = json.loads(build_sample_snapshot(config_path, overwrite=True).read_text())
+        build_temporal_splits(config_path, overwrite=True)
+        train = pl.read_parquet(tmp_path / "gold/small/splits/train.parquet")
+        tables = feature_tables(train.lazy(), features, cutoff, [7, 28])
+        assert train.height == 4 and train["t_dat"].max() < cutoff
+        saved = pl.read_parquet(silver / "future.parquet")
+        assert saved.height == extra.height and saved["item_idx"].null_count() == extra.height
+        valid = pl.read_parquet(tmp_path / "gold/small/splits/validation.parquet")
+        assert valid["article_id"].to_list() == [999]
+        frames = [
+            train,
+            *[pl.read_parquet(silver / f"{k}_mapping.parquet") for k in ("user", "item")],
+            tables[0].sort("user_idx").collect(),
+            tables[1].sort("item_idx").collect(),
+        ]
+        return manifest["snapshot_id"], frames, Popularity.fit(train.lazy()).global_items
+
+    first, before, ranks = build(future)
+    burst = future.head(1).with_columns(
+        pl.lit(1000, dtype=original.schema["article_id"]).alias("article_id")
+    )
+    formerly_unpopular = burst.with_columns(
+        pl.lit(105, dtype=original.schema["article_id"]).alias("article_id")
+    )
+    changed, after, changed_ranks = build(pl.concat([future, *[burst, formerly_unpopular] * 100]))
+    assert first != changed and ranks == changed_ranks
+    assert all(a.equals(b) for a, b in zip(before, after, strict=True))
+    manifest_path = tmp_path / "manifests/small_snapshot.json"
+    saved_manifest = manifest_path.read_text()
+    metadata = json.loads(saved_manifest)
+    metadata["split_dates"]["label_start"] = "2020-01-27"
+    manifest_path.write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="fingerprint"):
+        build_temporal_splits(config_path, overwrite=True)
+    manifest_path.write_text(saved_manifest)
+    # Changing only the saved data must invalidate its manifest.
+    future.write_parquet(silver / "future.parquet")
+    with pytest.raises(ValueError, match="fingerprint"):
+        build_temporal_splits(config_path, overwrite=True)

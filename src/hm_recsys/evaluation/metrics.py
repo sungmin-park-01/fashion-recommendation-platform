@@ -22,6 +22,15 @@ def score_user(ranking: Sequence[int], relevant: Set[int]) -> dict[str, float]:
     }
 
 
+def eligible_metrics(
+    ranking: Sequence[int], candidate_hits: Set[int], eligible: Set[int]
+) -> dict[str, float | None]:
+    scores = score_user(ranking, eligible) if eligible else {}
+    if eligible:
+        scores["recall_at_100"] = len(candidate_hits & eligible) / len(eligible)
+    return {f"eligible_{metric}": scores.get(metric) for metric in USER_METRICS}
+
+
 def summarize(scores: pl.DataFrame, catalog_size: int, *, by_segment: bool) -> pl.DataFrame:
     """Macro-average user scores and count distinct recommended catalog items."""
     groups = ["model", "segment"] if by_segment else ["model"]
