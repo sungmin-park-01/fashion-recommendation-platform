@@ -17,6 +17,25 @@ from hm_recsys.pipelines.ranker_evaluation import evaluate
 from hm_recsys.pipelines.ranking import FEATURES
 
 
+def ranker_parameters(config: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    settings = config["ranker"]
+    seed = config["project"]["random_seed"]
+    params = dict(
+        **settings["parameters"],
+        random_state=seed,
+        n_jobs=config["resources"]["threads"],
+        deterministic=True,
+        force_col_wise=True,
+        device_type="cpu",
+        feature_fraction_seed=seed,
+        data_random_seed=seed,
+        bagging_seed=seed,
+        verbosity=-1,
+    )
+    params.update(override)
+    return params
+
+
 def train_rankers(config_path: Path, dataset_dir: Path | None = None) -> Path:
     config = load_config(config_path)
     name, paths = config["sample"]["name"], config["paths"]
@@ -43,19 +62,7 @@ def train_rankers(config_path: Path, dataset_dir: Path | None = None) -> Path:
             for variant, override in [("baseline", {}), ("compact", settings["compact"])]:
                 folder = stage / variant
                 folder.mkdir()
-                params = dict(
-                    **settings["parameters"],
-                    random_state=seed,
-                    n_jobs=config["resources"]["threads"],
-                    deterministic=True,
-                    force_col_wise=True,
-                    device_type="cpu",
-                    feature_fraction_seed=seed,
-                    data_random_seed=seed,
-                    bagging_seed=seed,
-                    verbosity=-1,
-                )
-                params.update(override)
+                params = ranker_parameters(config, override)
                 start = perf_counter()
                 ranker, history = fit_ranker(train, valid, params, settings)
                 seconds = perf_counter() - start

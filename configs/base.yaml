@@ -82,3 +82,14 @@ reranking:
   max_per_product_code: 1
   max_per_category: 4
   category_column: product_type_no
+
+hybrid:
+  candidate_k: 100
+  source_k: 100
+  rrf_k: 60
+  batch_size: 128
+  weights:
+    als: 1.0
+    item_to_item: 1.0
+    recent_popularity: 1.0
+    global_popularity: 1.0

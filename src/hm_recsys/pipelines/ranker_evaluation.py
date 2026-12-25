@@ -10,6 +10,7 @@ import polars as pl
 from hm_recsys.evaluation.metrics import USER_METRICS, eligible_metrics, score_user, summarize
 from hm_recsys.models.ranker import matrix, ordered_scores, select_positions
 from hm_recsys.pipelines.evaluate import _segment
+from hm_recsys.pipelines.ranking import FEATURES
 
 EXTRA = [
     "diversity_at_10",
@@ -50,14 +51,21 @@ def list_metrics(
 
 
 def evaluate(
-    booster: lgb.Booster, inputs: Path, output: Path, config: dict[str, Any], catalog: int
+    booster: lgb.Booster,
+    inputs: Path,
+    output: Path,
+    config: dict[str, Any],
+    catalog: int,
+    features: dict[str, type[pl.DataType]] = FEATURES,
+    catalog_file: Path | None = None,
 ) -> dict[str, Any]:
     truth = pl.read_parquet(inputs / "truth.parquet")
-    catalog_path = inputs / "validation_als/items.parquet"
+    catalog_path = catalog_file or inputs / "validation_als/items.parquet"
     catalog_items = (
         set(pl.read_parquet(catalog_path)["article_id"]) if catalog_path.exists() else None
     )
     rows = pl.scan_parquet(inputs / "validation.parquet")
+    rank = "hybrid_rank" if "hybrid_rank" in rows.collect_schema() else "als_rank"
     rules = config["reranking"]
     threads = config["resources"]["threads"]
     batch_size = config["ranker"]["batch_users"]
@@ -78,7 +86,7 @@ def evaluate(
         ).collect()
         start = perf_counter()
         scores = (
-            np.asarray(booster.predict(matrix(data), num_threads=threads))
+            np.asarray(booster.predict(matrix(data, features), num_threads=threads))
             if data.height
             else np.empty(0)
         )
@@ -105,9 +113,9 @@ def evaluate(
             # Measure isolated one-user inference separately from batch throughput.
             if articles:
                 t = perf_counter()
-                single = np.asarray(booster.predict(matrix(group), num_threads=threads))
+                single = np.asarray(booster.predict(matrix(group, features), num_threads=threads))
                 order = np.lexsort(
-                    (group["article_id"].to_numpy(), group["als_rank"].to_numpy(), -single)
+                    (group["article_id"].to_numpy(), group[rank].to_numpy(), -single)
                 )
                 select_positions(
                     [articles[i] for i in order],
@@ -118,7 +126,10 @@ def evaluate(
                 )
                 latencies.append(perf_counter() - t)
             for method, positions in [
-                ("als", np.argsort(group["als_rank"].to_numpy())[:10].tolist()),
+                (
+                    "retrieval" if rank == "hybrid_rank" else "als",
+                    np.argsort(group[rank].to_numpy())[:10].tolist(),
+                ),
                 ("lightgbm", list(range(min(len(articles), 10)))),
                 ("reranked", final),
             ]:

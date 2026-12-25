@@ -98,8 +98,8 @@ class ItemToItem:
             settings,
         )
 
-    def recommend(self, seen: Collection[int]) -> tuple[list[int], list[int]]:
-        """Return pure similarity candidates and their popularity-filled ranking."""
+    def scored(self, seen: Collection[int]) -> tuple[list[int], list[float]]:
+        """Aggregate cosine similarities over purchased items."""
         history = set(seen)
         totals: dict[int, float] = defaultdict(float)
         for article in sorted(history):
@@ -117,7 +117,12 @@ class ItemToItem:
                     totals[candidate] += score
         k = self.settings.candidates_per_user
         pure = sorted(totals, key=lambda item: (-totals[item], item))[:k]
-        excluded = history.union(pure)
+        return pure, [totals[item] for item in pure]
+
+    def recommend(self, seen: Collection[int]) -> tuple[list[int], list[int]]:
+        pure, _ = self.scored(seen)
+        k = self.settings.candidates_per_user
+        excluded = set(seen).union(pure)
         fill = islice((item for item in self.global_items if item not in excluded), k - len(pure))
         return pure, [*pure, *fill]
 
