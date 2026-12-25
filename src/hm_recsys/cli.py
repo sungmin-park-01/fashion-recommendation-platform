@@ -216,5 +216,17 @@ def rerank_command(
     typer.echo(evaluate_saved(config, model_dir) / "reranked_recommendations.parquet")
 
 
+@app.command("run-hybrid-experiments")
+def hybrid_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/data_small_temporal.yaml"
+    ),
+) -> None:
+    """Run the fixed-budget temporal retrieval and ranking comparison."""
+    from hm_recsys.pipelines.hybrid import run_hybrid_experiments
+
+    typer.echo(run_hybrid_experiments(config))
+
+
 if __name__ == "__main__":
     app()

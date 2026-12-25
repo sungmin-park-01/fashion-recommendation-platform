@@ -12,7 +12,7 @@ from hm_recsys.monitoring.ranking import ResourceMonitor
 from hm_recsys.pipelines.als import generate_candidates, train_als
 from hm_recsys.pipelines.item_to_item import snapshot_id, train_digest
 
-FEATURES = {
+FEATURES: dict[str, type[pl.DataType]] = {
     "user_purchase_count": pl.Int32,
     "user_recent_7d_count": pl.Int32,
     "user_recent_28d_count": pl.Int32,
@@ -113,7 +113,12 @@ def ranking_rows(
     items: pl.LazyFrame,
     labels: pl.LazyFrame,
     features: list[str],
+    source_code: pl.Expr | None = None,
 ) -> pl.LazyFrame:
+    if source_code is None:
+        source_code = pl.col("candidate_source").replace_strict(
+            {"als": 0, "global_popularity": 1}, return_dtype=pl.Int8
+        )
     match = pl.col("favorite") == pl.col("product_type_no")
     return (
         candidates.join(users, on="user_idx", how="left")
@@ -126,9 +131,7 @@ def ranking_rows(
             .alias("price_difference"),
             pl.col("score").alias("als_score"),
             pl.col("rank").alias("als_rank"),
-            pl.col("candidate_source").replace_strict(
-                {"als": 0, "global_popularity": 1}, return_dtype=pl.Int8
-            ),
+            source_code.alias("candidate_source"),
         )
         .join(labels.with_columns(pl.lit(1, dtype=pl.Int8).alias("target")), on=KEYS, how="left")
         .select(

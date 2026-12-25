@@ -10,9 +10,11 @@ from numpy.typing import NDArray
 from hm_recsys.pipelines.ranking import FEATURES, KEYS
 
 
-def matrix(rows: pl.DataFrame) -> NDArray[np.float32]:
-    columns = [name for name in rows.columns if name in FEATURES]
-    if columns != list(FEATURES) or any(rows.schema[c] != FEATURES[c] for c in columns):
+def matrix(
+    rows: pl.DataFrame, features: dict[str, type[pl.DataType]] = FEATURES
+) -> NDArray[np.float32]:
+    columns = [name for name in rows.columns if name in features]
+    if columns != list(features) or any(rows.schema[c] != features[c] for c in columns):
         raise ValueError("Unexpected feature order or types.")
     return rows.select(columns).to_numpy(order="c").astype(np.float32, copy=False)
 
@@ -33,9 +35,13 @@ def groups(rows: pl.DataFrame) -> NDArray[np.int32]:
 
 
 def fit_ranker(
-    train: pl.DataFrame, valid: pl.DataFrame, params: dict[str, Any], settings: dict[str, Any]
+    train: pl.DataFrame,
+    valid: pl.DataFrame,
+    params: dict[str, Any],
+    settings: dict[str, Any],
+    features: dict[str, type[pl.DataType]] = FEATURES,
 ) -> tuple[lgb.LGBMRanker, dict[str, Any]]:
-    x, xv = matrix(train), matrix(valid)
+    x, xv = matrix(train, features), matrix(valid, features)
     y, yv = train["target"].to_numpy(), valid["target"].to_numpy()
     g, gv = groups(train), groups(valid)
     history: dict[str, Any] = {}
@@ -44,7 +50,7 @@ def fit_ranker(
         x,
         y,
         group=g,
-        feature_name=list(FEATURES),
+        feature_name=list(features),
         eval_set=[(x, y), (xv, yv)],
         eval_names=["training", "validation"],
         eval_group=[g, gv],
@@ -57,9 +63,9 @@ def fit_ranker(
     return model, history
 
 
-def load_booster(path: Path) -> lgb.Booster:
+def load_booster(path: Path, features: dict[str, type[pl.DataType]] = FEATURES) -> lgb.Booster:
     model = lgb.Booster(model_file=str(path))
-    if model.feature_name() != list(FEATURES):
+    if model.feature_name() != list(features):
         raise ValueError("Saved model feature order mismatch.")
     return model
 
@@ -70,7 +76,12 @@ def ordered_scores(rows: pl.DataFrame, scores: NDArray[np.float64]) -> pl.DataFr
     return (
         rows.with_columns(pl.Series("ranking_score", scores))
         .sort(
-            ["user_idx", "ranking_score", "als_rank", "article_id"],
+            [
+                "user_idx",
+                "ranking_score",
+                "hybrid_rank" if "hybrid_rank" in rows else "als_rank",
+                "article_id",
+            ],
             descending=[False, True, False, False],
         )
         .with_columns(
