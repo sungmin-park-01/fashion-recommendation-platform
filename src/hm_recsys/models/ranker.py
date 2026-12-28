@@ -7,7 +7,7 @@ import numpy as np
 import polars as pl
 from numpy.typing import NDArray
 
-from hm_recsys.pipelines.ranking import FEATURES, KEYS
+from hm_recsys.features.ranking import FEATURES, KEYS
 
 
 def matrix(

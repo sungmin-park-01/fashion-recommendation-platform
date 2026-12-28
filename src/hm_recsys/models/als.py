@@ -14,7 +14,7 @@ from threadpoolctl import threadpool_limits  # type: ignore[import-untyped]
 
 from hm_recsys.models.item_to_item import binary_interactions
 from hm_recsys.models.popularity import Popularity
-from hm_recsys.pipelines.item_to_item import check_model_snapshot, train_digest
+from hm_recsys.utils.artifacts import check_model_snapshot, train_digest
 
 
 @dataclass(frozen=True)
@@ -123,14 +123,31 @@ class ALSModel:
         (directory / "train.sha256").write_text(digest)
 
     @classmethod
+    def load_serving(
+        cls,
+        directory: Path,
+        users: pl.DataFrame,
+        items: pl.DataFrame,
+        global_items: list[int],
+        settings: ALSSettings,
+    ) -> ALSModel:
+        return cls(
+            CPUModel.load(str(directory / "als.npz")),
+            load_npz(directory / "interactions.npz"),
+            users,
+            items,
+            global_items,
+            settings,
+        )
+
+    @classmethod
     def load(cls, directory: Path, train_path: Path) -> ALSModel:
         check_model_snapshot(train_path, directory)
         if (directory / "train.sha256").read_text() != train_digest(train_path):
             raise ValueError("Model was trained on a different train split.")
         meta = json.loads((directory / "model.json").read_text())
-        return cls(
-            CPUModel.load(str(directory / "als.npz")),
-            load_npz(directory / "interactions.npz"),
+        return cls.load_serving(
+            directory,
             pl.read_parquet(directory / "users.parquet"),
             pl.read_parquet(directory / "items.parquet"),
             meta["global_items"],

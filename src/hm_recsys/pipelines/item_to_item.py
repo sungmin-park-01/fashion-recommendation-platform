@@ -1,4 +1,3 @@
-from hashlib import file_digest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -7,27 +6,10 @@ import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
 from hm_recsys.models.item_to_item import ItemSettings, ItemToItem
-
-
-def train_digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return file_digest(stream, "sha256").hexdigest()
-
-
-def snapshot_id(directory: Path) -> str | None:
-    path = directory / "snapshot_id"
-    return path.read_text() if path.exists() else None
-
-
-def bind_model_snapshot(train: Path, model: Path) -> None:
-    identity = snapshot_id(train.parent)
-    if identity is not None:
-        (model / "snapshot_id").write_text(identity)
-
-
-def check_model_snapshot(train: Path, model: Path) -> None:
-    if snapshot_id(train.parent) != snapshot_id(model):
-        raise ValueError("Model and dataset snapshot IDs disagree.")
+from hm_recsys.utils.artifacts import bind_model_snapshot as bind_model_snapshot
+from hm_recsys.utils.artifacts import check_model_snapshot as check_model_snapshot
+from hm_recsys.utils.artifacts import snapshot_id as snapshot_id
+from hm_recsys.utils.artifacts import train_digest as train_digest
 
 
 def train_item_to_item(config_path: str | Path) -> Path:
