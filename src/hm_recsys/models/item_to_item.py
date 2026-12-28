@@ -98,6 +98,21 @@ class ItemToItem:
             settings,
         )
 
+    def similar_items(self, article_id: int, k: int) -> list[tuple[int, float]]:
+        """Read a single stored neighbor row in its original rank order."""
+        idx = self._indices[article_id]
+        start, end = self.neighbors.indptr[idx : idx + 2]
+        seen = {article_id}
+        result = []
+        for pos in range(start, end):
+            article = self._articles[self.neighbors.indices[pos]]
+            if article not in seen:
+                result.append((article, float(self.neighbors.data[pos])))
+                seen.add(article)
+                if len(result) == k:
+                    break
+        return result
+
     def scored(self, seen: Collection[int]) -> tuple[list[int], list[float]]:
         """Aggregate cosine similarities over purchased items."""
         history = set(seen)
