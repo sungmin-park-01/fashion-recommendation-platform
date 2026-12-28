@@ -8,26 +8,13 @@ from uuid import uuid4
 import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
+from hm_recsys.features.ranking import FEATURES as FEATURES
+from hm_recsys.features.ranking import KEYS as KEYS
+from hm_recsys.features.ranking import request_features
 from hm_recsys.monitoring.ranking import ResourceMonitor
 from hm_recsys.pipelines.als import generate_candidates, train_als
-from hm_recsys.pipelines.item_to_item import snapshot_id, train_digest
+from hm_recsys.utils.artifacts import snapshot_id, train_digest
 
-FEATURES: dict[str, type[pl.DataType]] = {
-    "user_purchase_count": pl.Int32,
-    "user_recent_7d_count": pl.Int32,
-    "user_recent_28d_count": pl.Int32,
-    "user_unique_item_count": pl.Int32,
-    "user_average_price": pl.Float32,
-    "days_since_last_purchase": pl.Int32,
-    "item_recent_7d_popularity": pl.Int32,
-    "item_recent_28d_popularity": pl.Int32,
-    "item_average_price": pl.Float32,
-    "category_match": pl.Int8,
-    "price_difference": pl.Float32,
-    "als_score": pl.Float32,
-    "als_rank": pl.Int16,
-}
-KEYS = ["user_idx", "item_idx"]
 NULL_POLICY = {
     "user_average_price": "Mean of known train prices; null if none.",
     "item_average_price": "Mean of known train prices; null if none.",
@@ -119,16 +106,11 @@ def ranking_rows(
         source_code = pl.col("candidate_source").replace_strict(
             {"als": 0, "global_popularity": 1}, return_dtype=pl.Int8
         )
-    match = pl.col("favorite") == pl.col("product_type_no")
     return (
         candidates.join(users, on="user_idx", how="left")
         .join(items, on="item_idx", how="left")
         .with_columns(
-            match.is_null().alias("missing_category"),
-            match.fill_null(False).alias("category_match"),
-            (pl.col("user_average_price") - pl.col("item_average_price"))
-            .abs()
-            .alias("price_difference"),
+            *request_features(),
             pl.col("score").alias("als_score"),
             pl.col("rank").alias("als_rank"),
             source_code.alias("candidate_source"),

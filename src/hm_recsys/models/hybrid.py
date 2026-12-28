@@ -3,7 +3,7 @@ from typing import Any
 
 import polars as pl
 
-from hm_recsys.pipelines.ranking import KEYS
+from hm_recsys.features.ranking import KEYS
 
 SOURCES = ("als", "item_to_item", "recent_popularity", "global_popularity")
 EXPERIMENTS = {
@@ -22,6 +22,50 @@ HYBRID_FEATURES: dict[str, type[pl.DataType]] = {
     "recent_popularity_rank": pl.Int16,
     "global_popularity_rank": pl.Int16,
 }
+
+
+POOL_SCHEMA = {
+    "user_idx": pl.Int32,
+    "item_idx": pl.Int32,
+    "als_score": pl.Float32,
+    "item_to_item_score": pl.Float32,
+    **{f"{s}_rank": pl.Int16 for s in SOURCES},
+}
+
+
+def pool_rows(
+    user: int,
+    pure: list[int],
+    scores: list[float],
+    items: list[int],
+    sims: list[float],
+    recent_list: list[int],
+    global_list: list[int],
+    mapping: dict[int, int],
+    seen: set[int],
+    k: int,
+) -> list[tuple[Any, ...]]:
+    rows = []
+    lists = [pure, items, recent_list, global_list]
+    ranks = [{item: pos for pos, item in enumerate(source[:k], 1)} for source in lists]
+    ids = set().union(*ranks)
+    if ids & seen or any(item not in mapping for item in ids):
+        raise ValueError("Source returned a seen or out-of-catalog item.")
+    for item in ids:
+        ar, ir, rr, gr = (r.get(item) for r in ranks)
+        rows.append(
+            (
+                user,
+                mapping[item],
+                scores[ar - 1] if ar else None,
+                sims[ir - 1] if ir else None,
+                ar,
+                ir,
+                rr,
+                gr,
+            )
+        )
+    return rows
 
 
 def fuse(pool: pl.LazyFrame, sources: tuple[str, ...], settings: dict[str, Any]) -> pl.LazyFrame:

@@ -4,13 +4,6 @@ from typing import Annotated
 import typer
 
 from hm_recsys.config import load_config
-from hm_recsys.data.ingest import ingest_raw_csvs
-from hm_recsys.data.sample import build_sample_snapshot
-from hm_recsys.data.split import build_temporal_splits
-from hm_recsys.pipelines.als import generate_candidates, train_als
-from hm_recsys.pipelines.evaluate import evaluate_models, evaluate_popularity
-from hm_recsys.pipelines.item_to_item import train_item_to_item
-from hm_recsys.pipelines.ranking import build_ranking_dataset
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -58,6 +51,8 @@ def ingest(
     ] = False,
 ) -> None:
     """Convert raw H&M CSV files into typed Bronze Parquet files."""
+    from hm_recsys.data.ingest import ingest_raw_csvs
+
     manifest_path = ingest_raw_csvs(config, overwrite=overwrite)
     typer.echo(f"Bronze ingest completed: {manifest_path}")
 
@@ -81,6 +76,8 @@ def sample_command(
     ] = False,
 ) -> None:
     """Create a deterministic sampled dataset from Bronze Parquet files."""
+    from hm_recsys.data.sample import build_sample_snapshot
+
     manifest_path = build_sample_snapshot(config, overwrite=overwrite)
     typer.echo(f"Sample snapshot completed: {manifest_path}")
 
@@ -104,6 +101,7 @@ def split_command(
     ] = False,
 ) -> None:
     """Create time-based train, label, validation, and test splits."""
+    from hm_recsys.data.split import build_temporal_splits
 
     manifest_path = build_temporal_splits(
         config,
@@ -120,6 +118,8 @@ def evaluate_command(
     ] = Path("configs/data_small.yaml"),
 ) -> None:
     """Evaluate both popularity baselines on the validation split."""
+    from hm_recsys.pipelines.evaluate import evaluate_popularity
+
     output = evaluate_popularity(config)
     typer.echo(f"Evaluation completed: {output}")
 
@@ -129,6 +129,8 @@ def train_items(
     config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
 ) -> None:
     """Fit and save sparse item neighbors from the train split."""
+    from hm_recsys.pipelines.item_to_item import train_item_to_item
+
     typer.echo(train_item_to_item(config))
 
 
@@ -138,6 +140,8 @@ def evaluate_items(
     config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
 ) -> None:
     """Compare saved item neighbors and popularity baselines on validation."""
+    from hm_recsys.pipelines.evaluate import evaluate_models
+
     typer.echo(evaluate_models(config, model_dir))
 
 
@@ -146,6 +150,8 @@ def train_als_command(
     config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
 ) -> None:
     """Train CPU ALS on binary train interactions."""
+    from hm_recsys.pipelines.als import train_als
+
     typer.echo(train_als(config))
 
 
@@ -156,6 +162,8 @@ def evaluate_als_command(
     config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/data_small.yaml"),
 ) -> None:
     """Compare six candidate rankings on the validation split."""
+    from hm_recsys.pipelines.evaluate import evaluate_models
+
     typer.echo(evaluate_models(config, item_model_dir, als_dir=model_dir))
 
 
@@ -169,6 +177,8 @@ def generate_als_command(
     ] = None,
 ) -> None:
     """Write ranked ALS and fallback candidates in Parquet batches."""
+    from hm_recsys.pipelines.als import generate_candidates
+
     typer.echo(generate_candidates(config, model_dir, customers))
 
 
@@ -180,6 +190,8 @@ def ranking_command(
     ] = None,
 ) -> None:
     """Build a temporal ranking dataset from train-user ALS candidates."""
+    from hm_recsys.pipelines.ranking import build_ranking_dataset
+
     typer.echo(build_ranking_dataset(config, model_dir))
 
 
@@ -226,6 +238,81 @@ def hybrid_command(
     from hm_recsys.pipelines.hybrid import run_hybrid_experiments
 
     typer.echo(run_hybrid_experiments(config))
+
+
+@app.command("build-model-bundle")
+def build_bundle_command(
+    config: Path = Path("configs/data_medium_temporal.yaml"),
+    run_dir: Path | None = None,
+    version: str | None = None,
+) -> None:
+    """Export historical retrieval state and publish after full offline parity."""
+    from hm_recsys.pipelines.build_bundle import build_model_bundle
+
+    typer.echo(build_model_bundle(config, run_dir, version))
+
+
+@app.command("validate-model-bundle")
+def validate_bundle_command(
+    bundle_dir: Annotated[Path, typer.Option()],
+    run_dir: Path | None = None,
+    config: Path = Path("configs/data_medium_temporal.yaml"),
+) -> None:
+    """Verify a standalone bundle, optionally replay its full reference run."""
+    import json
+
+    from hm_recsys.serving import ModelBundle
+
+    bundle = ModelBundle.load(bundle_dir)
+    if run_dir is None:
+        typer.echo(f"Verified {bundle.manifest['model_version']}")
+    else:
+        from hm_recsys.config import PROJECT_ROOT
+        from hm_recsys.monitoring.ranking import ResourceMonitor
+        from hm_recsys.pipelines.bundle_parity import compare_reference
+
+        silver = (
+            PROJECT_ROOT
+            / load_config(config)["paths"]["silver_dir"]
+            / bundle.manifest["dataset_name"]
+        )
+        with ResourceMonitor():
+            typer.echo(
+                json.dumps(compare_reference(bundle, run_dir, silver / "evaluation_users.parquet"))
+            )
+
+
+@app.command("benchmark-model-bundle")
+def benchmark_bundle_command(
+    bundle_dir: Annotated[Path, typer.Option()],
+    requests: int = 1000,
+    report_dir: Path = Path("reports/resource_usage"),
+) -> None:
+    """Benchmark a relocated bundle in a fresh Python process."""
+    import json
+    from uuid import uuid4
+
+    from hm_recsys.serving.benchmark import benchmark
+
+    stats = benchmark(bundle_dir, requests)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    output = report_dir / f"bundle_benchmark_{bundle_dir.name}_{uuid4().hex}.json"
+    output.write_text(json.dumps(stats, indent=2) + "\n")
+    typer.echo(output)
+
+
+@app.command("recommend")
+def recommend_command(
+    bundle_dir: Annotated[Path, typer.Option()],
+    customer_id: Annotated[str, typer.Option()],
+    k: int = 10,
+) -> None:
+    """Generate top-k recommendations from a standalone model bundle."""
+    import json
+
+    from hm_recsys.serving import ModelBundle, Recommender
+
+    typer.echo(json.dumps(Recommender(ModelBundle.load(bundle_dir)).recommend(customer_id, k)))
 
 
 if __name__ == "__main__":

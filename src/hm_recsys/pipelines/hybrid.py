@@ -14,12 +14,19 @@ import polars as pl
 
 from hm_recsys.config import PROJECT_ROOT, load_config
 from hm_recsys.models.als import ALSModel, ALSSettings
-from hm_recsys.models.hybrid import EXPERIMENTS, HYBRID_FEATURES, SOURCES, fuse, overlap
+from hm_recsys.models.hybrid import (
+    EXPERIMENTS,
+    HYBRID_FEATURES,
+    POOL_SCHEMA,
+    SOURCES,
+    fuse,
+    overlap,
+    pool_rows,
+)
 from hm_recsys.models.item_to_item import ItemSettings, ItemToItem
 from hm_recsys.models.popularity import Popularity
 from hm_recsys.models.ranker import fit_ranker, load_booster, matrix
 from hm_recsys.monitoring.ranking import ResourceMonitor
-from hm_recsys.pipelines.item_to_item import snapshot_id, train_digest
 from hm_recsys.pipelines.ranker import ranker_parameters
 from hm_recsys.pipelines.ranker_data import read_json, training_groups, validate_period, write_json
 from hm_recsys.pipelines.ranker_evaluation import evaluate
@@ -30,6 +37,7 @@ from hm_recsys.pipelines.ranking import (
     feature_tables,
     ranking_rows,
 )
+from hm_recsys.utils.artifacts import snapshot_id, train_digest
 
 
 def write_sources(
@@ -64,13 +72,6 @@ def write_sources(
     latency: list[float] = []
     source_times = dict.fromkeys(SOURCES, 0.0)
     k = settings["source_k"]
-    schema = {
-        "user_idx": pl.Int32,
-        "item_idx": pl.Int32,
-        "als_score": pl.Float32,
-        "item_to_item_score": pl.Float32,
-        **{f"{s}_rank": pl.Int16 for s in SOURCES},
-    }
     with TemporaryDirectory(dir=folder) as temp:
         for part, batch in enumerate(recipients.iter_slices(settings["batch_size"])):
             rows = []
@@ -88,27 +89,13 @@ def write_sources(
                 source_times["recent_popularity"] += t3 - t2
                 global_list = list(islice((i for i in als.global_items if i not in seen), k))
                 source_times["global_popularity"] += perf_counter() - t3
-                lists = [pure, items, recent_list, global_list]
-                ranks = [{item: pos for pos, item in enumerate(source[:k], 1)} for source in lists]
-                ids = set().union(*ranks)
-                if ids & seen or not ids.issubset(mapping):
-                    raise ValueError("Source returned a seen or out-of-catalog item.")
-                for item in ids:
-                    ar, ir, rr, gr = (r.get(item) for r in ranks)
-                    rows.append(
-                        (
-                            user,
-                            mapping[item],
-                            scores[ar - 1] if ar else None,
-                            sims[ir - 1] if ir else None,
-                            ar,
-                            ir,
-                            rr,
-                            gr,
-                        )
+                rows.extend(
+                    pool_rows(
+                        user, pure, scores, items, sims, recent_list, global_list, mapping, seen, k
                     )
+                )
                 latency.append(perf_counter() - began)
-            pl.DataFrame(rows, schema=schema, orient="row").sort(KEYS).write_parquet(
+            pl.DataFrame(rows, schema=POOL_SCHEMA, orient="row").sort(KEYS).write_parquet(
                 Path(temp) / f"{part:05}.parquet"
             )
         pl.scan_parquet(Path(temp) / "*.parquet").sink_parquet(folder / "sources.parquet")
