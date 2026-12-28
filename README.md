@@ -45,13 +45,28 @@ uv run ruff check .
 uv run mypy src
 ```
 
-## API smoke test
+## Recommendation API
+
+Run from the project root with the Stage 11 Medium E Extended bundle installed. The API resolves the pinned version from `configs/data_medium_temporal.yaml`. To serve Small B Extended, set the optional override before starting the process.
 
 ```bash
-uv sync --group api
-uv run --group api uvicorn hm_recsys.api.main:app --reload --workers 1
-curl http://127.0.0.1:8000/health
+export POLARS_MAX_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
+# Optional:
+# export MODEL_BUNDLE_DIR=artifacts/model_bundle/small_temporal/v1-e1078231d8fb45d2bd0c414f32c37e1c
+uv run --group api uvicorn hm_recsys.api.main:app --workers 1
 ```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) or run these requests in another shell.
+
+```bash
+curl -sS http://127.0.0.1:8000/health
+curl -sS http://127.0.0.1:8000/ready
+curl -sS http://127.0.0.1:8000/model-info
+curl -sS 'http://127.0.0.1:8000/recommendations/stage12-example?k=1'
+curl -sS 'http://127.0.0.1:8000/similar-items/0108775015?k=1'
+```
+
+The recommendation endpoint accepts up to 10 items and supports new users. Similar-item lookup accepts up to 50 neighbors. Both default to 10. See the [Stage 12 report](reports/stage12.md) for response examples, parity results and benchmark commands.
 
 ## Docker
 
