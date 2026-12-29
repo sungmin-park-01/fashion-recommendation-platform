@@ -1,0 +1,385 @@
+{
+  "mode": "docker",
+  "dataset": "medium_temporal",
+  "model_version": "medium_temporal/v1-6e16972a5cd84411bcacf45051ca2749",
+  "platform": {
+    "docker_os": "Docker Desktop",
+    "docker_arch": "aarch64",
+    "docker_ncpu": 10,
+    "docker_mem_total_bytes": 8321712128,
+    "docker_server_version": "29.4.3"
+  },
+  "api_container": {
+    "name": "hm-recsys-platform-api-1",
+    "image": "hm-recsys-api:local",
+    "image_size_bytes": 273898077,
+    "image_platform": "linux/arm64",
+    "memory_limit_bytes": 2147483648,
+    "oom_killed": false,
+    "restart_count": 0
+  },
+  "postgres_container": {
+    "name": "hm-recsys-platform-postgres-1",
+    "image": "postgres:17-alpine",
+    "memory_limit_bytes": 1073741824,
+    "oom_killed": false,
+    "restart_count": 0
+  },
+  "seed": 42,
+  "warmup": 20,
+  "timeout_seconds": 10,
+  "keepalive": true,
+  "startup_seconds": 0.728532,
+  "model_load_ms": 87.341,
+  "first_ms": 18.210750000434928,
+  "peak_rss_bytes": 508518400,
+  "peak_api_container_bytes": 426665574,
+  "system_swap_before_bytes": 0,
+  "system_swap_after_bytes": 0,
+  "max_system_swap_growth_bytes": 0,
+  "memory": {
+    "ready": {
+      "vmrss_bytes": 338386944,
+      "vmhwm_bytes": 345415680,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 243793920,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "232.5MiB / 2GiB",
+          "mem_perc": "11.35%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "warmup": {
+      "vmrss_bytes": 364613632,
+      "vmhwm_bytes": 364613632,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 261305139,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "249.2MiB / 2GiB",
+          "mem_perc": "12.17%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run0": {
+      "vmrss_bytes": 364687360,
+      "vmhwm_bytes": 364687360,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 261829427,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "249.7MiB / 2GiB",
+          "mem_perc": "12.19%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "sequential_1000_midpoint": {
+      "vmrss_bytes": 359522304,
+      "vmhwm_bytes": 364011520,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 264136294,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "251.9MiB / 2GiB",
+          "mem_perc": "12.30%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run1": {
+      "vmrss_bytes": 358199296,
+      "vmhwm_bytes": 364011520,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 260466278,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "248.4MiB / 2GiB",
+          "mem_perc": "12.13%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run2": {
+      "vmrss_bytes": 390160384,
+      "vmhwm_bytes": 390316032,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 294649856,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "281MiB / 2GiB",
+          "mem_perc": "13.72%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run3": {
+      "vmrss_bytes": 428249088,
+      "vmhwm_bytes": 429256704,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 337431757,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "321.8MiB / 2GiB",
+          "mem_perc": "15.71%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run4": {
+      "vmrss_bytes": 508416000,
+      "vmhwm_bytes": 508416000,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 423205274,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "403.6MiB / 2GiB",
+          "mem_perc": "19.71%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    },
+    "run5": {
+      "vmrss_bytes": 504926208,
+      "vmhwm_bytes": 507752448,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 426665574,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "406.9MiB / 2GiB",
+          "mem_perc": "19.87%"
+        },
+        "hm-recsys-platform-postgres-1": {
+          "mem_used_bytes": 20845691,
+          "mem_limit_bytes": 1073741824,
+          "mem_usage": "19.88MiB / 1GiB",
+          "mem_perc": "1.94%"
+        }
+      },
+      "swap_bytes": 0
+    }
+  },
+  "scenarios": [
+    {
+      "n": 100,
+      "concurrency": 1,
+      "success": 100,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 218.99538604188604,
+      "rtt_ms": {
+        "mean": 4.547210430173436,
+        "p50": 4.094687501492444,
+        "p95": 7.272048249433282,
+        "p99": 11.799283002401367
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 4.552726866839091,
+          "p50": 4.129770502913743,
+          "p95": 6.995654501224633,
+          "p99": 9.70362800217117
+        },
+        "new": {
+          "mean": 4.497562500182539,
+          "p50": 3.3474790034233592,
+          "p95": 9.920383150165424,
+          "p99": 13.72624303068733
+        }
+      }
+    },
+    {
+      "n": 1000,
+      "concurrency": 1,
+      "success": 1000,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 230.05223098062706,
+      "rtt_ms": {
+        "mean": 4.329033786932996,
+        "p50": 4.043708002427593,
+        "p95": 5.723691650928227,
+        "p99": 8.451403250073776
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 4.417863465488255,
+          "p50": 4.0901874999690335,
+          "p95": 5.828889596887165,
+          "p99": 8.451403250073776
+        },
+        "new": {
+          "mean": 3.5295666799356695,
+          "p50": 3.2638539996696636,
+          "p95": 4.461085746152094,
+          "p99": 8.046686668749349
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 5,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 272.4095440184134,
+      "rtt_ms": {
+        "mean": 18.145510855065368,
+        "p50": 17.5623334980628,
+        "p95": 21.42901670267747,
+        "p99": 35.51621115788292
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 18.279232194496824,
+          "p50": 17.606771001737798,
+          "p95": 21.586608951474762,
+          "p99": 35.77459435786296
+        },
+        "new": {
+          "mean": 16.942018800182268,
+          "p50": 16.842896002344787,
+          "p95": 20.046626745170215,
+          "p99": 20.780691749678226
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 10,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 256.638667456839,
+      "rtt_ms": {
+        "mean": 37.98959731007926,
+        "p50": 35.900645998481195,
+        "p95": 46.489039597508956,
+        "p99": 68.13531823892842
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 38.07463081664335,
+          "p50": 35.91777099791216,
+          "p95": 46.489039597508956,
+          "p99": 68.63584303966492
+        },
+        "new": {
+          "mean": 37.2242957510025,
+          "p50": 35.35018750335439,
+          "p95": 43.528703853735365,
+          "p99": 60.622940770772374
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 20,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 265.32337862178855,
+      "rtt_ms": {
+        "mean": 71.89971186995535,
+        "p50": 70.7434585019655,
+        "p95": 91.59812529578629,
+        "p99": 110.94790541443213
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 71.8920039222414,
+          "p50": 70.6954585002677,
+          "p95": 87.9650271006539,
+          "p99": 107.51006756807337
+        },
+        "new": {
+          "mean": 71.9690833993809,
+          "p50": 71.51454199993168,
+          "p95": 101.75438749902241,
+          "p99": 109.07337749529687
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 20,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 269.3669957361647,
+      "rtt_ms": {
+        "mean": 70.86770622998301,
+        "p50": 71.17920849850634,
+        "p95": 83.54317260127573,
+        "p99": 85.85478866334593
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 71.00455414442371,
+          "p50": 71.20716699864715,
+          "p95": 83.54317260127573,
+          "p99": 86.87722186332398
+        },
+        "new": {
+          "mean": 69.63607500001672,
+          "p50": 71.01816650174442,
+          "p95": 81.97407469669997,
+          "p99": 83.51484853505099
+        }
+      }
+    }
+  ],
+  "concurrent_parity_requests": 20,
+  "access_log_redaction_verified": true
+}

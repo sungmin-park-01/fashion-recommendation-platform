@@ -3,33 +3,50 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-recsys}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-recsys}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-recsys}
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-recsys} -d ${POSTGRES_DB:-recsys}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
-    mem_limit: 2g
+    mem_limit: 1g
+    networks:
+      - recsys
 
   api:
     build:
       context: .
       dockerfile: Dockerfile
+    image: hm-recsys-api:local
     environment:
-      APP_ENV: ${APP_ENV:-development}
-      CONFIG_PATH: ${CONFIG_PATH:-configs/data_small.yaml}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://recsys:recsys@postgres:5432/recsys}
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MODEL_BUNDLE_DIR: ${MODEL_BUNDLE_DIR:-/app/model_bundle}
+      POLARS_MAX_THREADS: ${POLARS_MAX_THREADS:-4}
+      OPENBLAS_NUM_THREADS: ${OPENBLAS_NUM_THREADS:-1}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-4}
     ports:
-      - "8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    mem_limit: 8g
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ${HOST_MODEL_BUNDLE_DIR:-./artifacts/model_bundle/medium_temporal/v1-6e16972a5cd84411bcacf45051ca2749}:/app/model_bundle:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    mem_limit: 2g
+    networks:
+      - recsys
 
 volumes:
   postgres_data:
+
+networks:
+  recsys:
+    driver: bridge
