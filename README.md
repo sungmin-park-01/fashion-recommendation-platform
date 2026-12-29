@@ -138,6 +138,31 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 
 See the [Stage 13 report](reports/stage13.md) for image size, container memory breakdown, local vs Docker benchmarks, and CI details.
 
+## MLflow experiment tracking
+
+MLflow is installed only through the optional `mlops` dependency group, keeping the API Docker image unaffected.
+
+```bash
+export POLARS_MAX_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
+uv sync --locked --group api --group mlops
+
+# Import existing verified Stage 11 baselines (tagged run_mode=imported_existing)
+uv run --group api --group mlops hm-recsys log-existing-run --config configs/data_small_temporal.yaml
+uv run --group api --group mlops hm-recsys log-existing-run --config configs/data_medium_temporal.yaml
+
+# Run fresh tracked training and build a new immutable candidate bundle (tagged run_mode=fresh_train)
+uv run --group api --group mlops hm-recsys train-tracked --config configs/data_small_temporal.yaml
+uv run --group api --group mlops hm-recsys train-tracked --config configs/data_medium_temporal.yaml
+
+# Launch local MLflow UI (no server required during training)
+uv run --group api --group mlops mlflow ui \
+  --backend-store-uri sqlite:///mlflow/mlflow.db \
+  --default-artifact-root ./mlflow/artifacts \
+  --host 127.0.0.1 --port 5050
+```
+
+Defaults are configured under `mlflow:` in `configs/base.yaml` and can be overridden with `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT`, and `MLFLOW_EXPERIMENT_NAME` or CLI flags. Local `mlflow/` data is Git-ignored and excluded from Docker builds. See the [Stage 14.1 report](reports/stage14_1.md) for details.
+
 ## Memory rules
 
 - Normal target: 8–10 GB for the project

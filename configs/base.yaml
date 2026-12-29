@@ -93,3 +93,8 @@ hybrid:
     item_to_item: 1.0
     recent_popularity: 1.0
     global_popularity: 1.0
+
+mlflow:
+  tracking_uri: sqlite:///mlflow/mlflow.db
+  artifact_root: mlflow/artifacts
+  experiment_name: hm-recsys-hybrid

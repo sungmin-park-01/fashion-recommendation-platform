@@ -315,5 +315,67 @@ def recommend_command(
     typer.echo(json.dumps(Recommender(ModelBundle.load(bundle_dir)).recommend(customer_id, k)))
 
 
+@app.command("train-tracked")
+def train_tracked_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/data_medium_temporal.yaml"
+    ),
+    experiment: Annotated[str | None, typer.Option("--experiment")] = None,
+    version: Annotated[str | None, typer.Option("--version")] = None,
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+    artifact_root: Annotated[str | None, typer.Option("--artifact-root")] = None,
+    experiment_name: Annotated[str | None, typer.Option("--experiment-name")] = None,
+) -> None:
+    """Train the selected hybrid model, build a candidate bundle, and track in MLflow."""
+    import json
+
+    from hm_recsys.tracking import run_tracked_training
+
+    typer.echo(
+        json.dumps(
+            run_tracked_training(
+                config,
+                experiment=experiment,
+                version=version,
+                tracking_uri=tracking_uri,
+                artifact_root=artifact_root,
+                experiment_name=experiment_name,
+            ),
+            indent=2,
+        )
+    )
+
+
+@app.command("log-existing-run")
+def log_existing_run_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/data_medium_temporal.yaml"
+    ),
+    run_dir: Annotated[Path | None, typer.Option("--run-dir")] = None,
+    bundle_dir: Annotated[Path | None, typer.Option("--bundle-dir")] = None,
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+    artifact_root: Annotated[str | None, typer.Option("--artifact-root")] = None,
+    experiment_name: Annotated[str | None, typer.Option("--experiment-name")] = None,
+) -> None:
+    """Import an existing validated hybrid run and bundle into MLflow."""
+    import json
+
+    from hm_recsys.tracking import track_existing_run
+
+    typer.echo(
+        json.dumps(
+            track_existing_run(
+                config,
+                run_dir=run_dir,
+                bundle_dir=bundle_dir,
+                tracking_uri=tracking_uri,
+                artifact_root=artifact_root,
+                experiment_name=experiment_name,
+            ),
+            indent=2,
+        )
+    )
+
+
 if __name__ == "__main__":
     app()
