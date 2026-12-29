@@ -269,12 +269,11 @@ def candidate_stats(
         .row(0, named=True)
     )
     pure = pool.filter(pl.col("als_rank").is_not_null()).join(labels, on=KEYS, how="semi")
-    if folder.name == "A":
+    baseline_path = folder.parent / "A" / period.name / "candidates.parquet"
+    if folder.name == "A" or not baseline_path.exists():
         baseline = hits
     else:
-        baseline = pl.scan_parquet(folder.parent / "A" / period.name / "candidates.parquet").join(
-            labels, on=KEYS, how="semi"
-        )
+        baseline = pl.scan_parquet(baseline_path).join(labels, on=KEYS, how="semi")
     gained = hit_count(hits.join(baseline, on=KEYS, how="anti"))
     lost = hit_count(baseline.join(hits, on=KEYS, how="anti"))
     n = hit_count(hits)
@@ -572,6 +571,70 @@ def run_hybrid_experiments(config_path: Path) -> Path:
         write_json(
             root / "resource_usage.json",
             dict(end_to_end_seconds=perf_counter() - began, selected_hybrid=best),
+        )
+        root.rename(output)
+    return output
+
+
+def run_selected_hybrid(config_path: Path, experiment: str | None = None) -> Path:
+    """Train and evaluate only the configured hybrid experiment with extended features."""
+    cfg = load_config(config_path)
+    h = cfg["hybrid"]
+    if (
+        h["source_k"] != 100
+        or h["candidate_k"] != 100
+        or cfg["als"]["candidate_k"] != 100
+        or cfg["item_to_item"]["candidates_per_user"] != 100
+        or h["rrf_k"] <= 0
+        or h["batch_size"] < 1
+        or set(h["weights"]) != set(SOURCES)
+        or any(not math.isfinite(w) or w <= 0 for w in h["weights"].values())
+    ):
+        raise ValueError("Invalid fixed-budget hybrid experiment configuration.")
+    exp = experiment or str(cfg["serving"]["experiment"])
+    if exp not in EXPERIMENTS:
+        raise ValueError(f"Unsupported hybrid experiment: {exp}")
+    parent: Path = PROJECT_ROOT / cfg["paths"]["artifact_dir"] / cfg["sample"]["name"] / "hybrid"
+    parent.mkdir(parents=True, exist_ok=True)
+    output = parent / uuid4().hex
+    began = perf_counter()
+    with TemporaryDirectory(dir=parent) as tmp:
+        root = Path(tmp) / "run"
+        root.mkdir()
+        with ResourceMonitor() as shared_monitor:
+            shared = prepare(cfg, root)
+            size = pl.read_parquet(root / "catalog.parquet").height
+        write_json(root / "experiment_config.json", dict(config=cfg, periods=shared))
+        write_json(root / "shared_resource_usage.json", shared_monitor.stats())
+        with ResourceMonitor() as train_monitor:
+            (root / exp).mkdir()
+            stats = datasets(root, exp, cfg, shared, size)
+            write_json(root / exp / "candidate_statistics.json", stats)
+            extended_dir = root / "extended"
+            extended_dir.mkdir()
+            train_and_score(root, extended_dir, root / exp, cfg, True, size, stats)
+        costs = dict(
+            **train_monitor.stats(),
+            **{k: v for k, v in stats.items() if not isinstance(v, dict)},
+            artifact_bytes=sum(p.stat().st_size for p in extended_dir.rglob("*") if p.is_file()),
+        )
+        write_json(extended_dir / "resource_usage.json", costs)
+        write_json(
+            extended_dir / "experiment_config.json",
+            dict(
+                sources=EXPERIMENTS[exp],
+                hybrid=h,
+                feature_count=20,
+                snapshot_id=shared["train"]["identity"]["snapshot_id"],
+            ),
+        )
+        write_json(
+            root / "resource_usage.json",
+            dict(
+                end_to_end_seconds=perf_counter() - began,
+                selected_hybrid=exp,
+                run_mode="selected_only",
+            ),
         )
         root.rename(output)
     return output

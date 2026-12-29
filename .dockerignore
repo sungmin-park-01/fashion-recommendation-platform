@@ -21,6 +21,7 @@ artifacts
 reports
 notebooks
 mlruns
+mlflow
 .prefect
 postgres_data
 tests
