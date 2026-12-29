@@ -26,10 +26,44 @@ jobs:
         run: uv python install 3.11
 
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --group api
 
       - name: Run Ruff
-        run: uv run ruff check .
+        run: uv run --group api ruff check .
 
-      - name: Run tests
-        run: uv run pytest -m "not integration"
+      - name: Run mypy
+        run: uv run --group api mypy src
+
+      - name: Run non-integration tests
+        run: uv run --group api pytest -m "not integration" -v
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.11.30"
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --locked --group api
+
+      - name: Build Docker image
+        run: docker build -t hm-recsys-api:ci .
+
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-test-only
+        run: docker compose config -q
+
+      - name: Run synthetic container smoke test
+        run: uv run --group api python scripts/smoke_docker.py --image hm-recsys-api:ci

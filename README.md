@@ -17,7 +17,7 @@ H&M product images and `sample_submission.csv` are not needed for the initial co
 
 ```bash
 brew install libomp
-curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -LsSf https://astral-sh/uv/install.sh | sh
 source "$HOME/.local/bin/env" 2>/dev/null || true
 
 cd hm-recsys-platform
@@ -40,12 +40,27 @@ uv sync --all-groups    # not recommended on a 24 GB laptop during normal work
 
 ```bash
 uv run hm-recsys check
-uv run pytest -m "not integration"
-uv run ruff check .
-uv run mypy src
+uv run --group api pytest -m "not integration" -v
+uv run --group api pytest -m integration -v
+uv run --group api ruff check .
+uv run --group api mypy src
+docker compose config -q
 ```
 
-## Recommendation API
+To verify a running Docker container against the pinned Stage 11 validation audience:
+
+```bash
+DOCKER_API_URL=http://127.0.0.1:8000 DOCKER_API_SCALE=medium \
+  uv run --group api pytest -m integration tests/integration/test_recommendation_api.py -k test_docker_api_parity -v
+```
+
+To run the CI synthetic smoke test locally against a built image:
+
+```bash
+uv run --group api python scripts/smoke_docker.py --image hm-recsys-api:local
+```
+
+## Recommendation API (local)
 
 Run from the project root with the Stage 11 Medium E Extended bundle installed. The API resolves the pinned version from `configs/data_medium_temporal.yaml`. To serve Small B Extended, set the optional override before starting the process.
 
@@ -70,16 +85,58 @@ The recommendation endpoint accepts up to 10 items and supports new users. Simil
 
 ## Docker
 
-Create the lock file locally before the first Docker build:
+Recommended Docker Desktop settings: 6 GB memory and 1–2 GB swap. Container limits are 2 GB for `api` and 1 GB for `postgres`.
+
+### 1. Environment variables
 
 ```bash
-uv lock
 cp .env.example .env
+# Edit .env and set a local POSTGRES_PASSWORD (never commit .env)
+```
+
+Key variables:
+
+- `API_PORT` (default `8000`, bound to `127.0.0.1`)
+- `HOST_MODEL_BUNDLE_DIR`: host path mounted read-only to `/app/model_bundle`
+  - Medium default: `./artifacts/model_bundle/medium_temporal/v1-6e16972a5cd84411bcacf45051ca2749`
+  - Small override: `./artifacts/model_bundle/small_temporal/v1-e1078231d8fb45d2bd0c414f32c37e1c`
+- `MODEL_BUNDLE_DIR` (default `/app/model_bundle`)
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+
+### 2. Start and stop
+
+```bash
 docker compose config
 docker compose up --build api postgres
 ```
 
-Open `http://localhost:8000/health` after both containers are healthy.
+Switch to the Small bundle without editing `.env`:
+
+```bash
+HOST_MODEL_BUNDLE_DIR=./artifacts/model_bundle/small_temporal/v1-e1078231d8fb45d2bd0c414f32c37e1c \
+  docker compose up -d --force-recreate api
+```
+
+Stop containers (named volume `postgres_data` is preserved):
+
+```bash
+docker compose down
+```
+
+### 3. Verify API and PostgreSQL
+
+```bash
+curl -sS http://127.0.0.1:8000/health
+curl -sS http://127.0.0.1:8000/ready
+curl -sS http://127.0.0.1:8000/model-info
+curl -sS 'http://127.0.0.1:8000/recommendations/stage12-example?k=1'
+curl -sS 'http://127.0.0.1:8000/similar-items/0108775015?k=1'
+
+# PostgreSQL is internal-only on the Compose network (no host port 5432 exposure)
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"'
+```
+
+See the [Stage 13 report](reports/stage13.md) for image size, container memory breakdown, local vs Docker benchmarks, and CI details.
 
 ## Memory rules
 
