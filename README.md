@@ -163,6 +163,29 @@ uv run --group api --group mlops mlflow ui \
 
 Defaults are configured under `mlflow:` in `configs/base.yaml` and can be overridden with `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT`, and `MLFLOW_EXPERIMENT_NAME` or CLI flags. Local `mlflow/` data is Git-ignored and excluded from Docker builds. See the [Stage 14.1 report](reports/stage14_1.md) for details.
 
+## Prefect training pipeline orchestration
+
+Prefect is also installed only through the optional `mlops` dependency group and runs locally without any cloud account or always-on server.
+
+```bash
+export POLARS_MAX_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
+
+# Uses existing verified temporal snapshot by default (--data-mode existing)
+uv run --group mlops hm-recsys run-training-flow --config configs/data_small_temporal.yaml
+uv run --group mlops hm-recsys run-training-flow --config configs/data_medium_temporal.yaml
+
+# Build snapshot/splits only into non-existent paths (never overwrites existing snapshots)
+uv run --group mlops hm-recsys run-training-flow --config <custom_config.yaml> --data-mode regenerate
+
+# Launch local Prefect UI backed by project-local .prefect/
+PREFECT_HOME="$PWD/.prefect" \
+PREFECT_MEMO_STORE_PATH="$PWD/.prefect/memo_store.toml" \
+PREFECT_SERVER_ANALYTICS_ENABLED=false \
+uv run --group mlops prefect server start --host 127.0.0.1 --port 4200
+```
+
+Each flow run links its `prefect_flow_run_id` and `mlflow_run_id` (tagged `orchestrator=prefect` in MLflow UI) and writes `mlflow_tracking.json` inside the new hybrid run directory without touching existing serving bundles. Local `.prefect/` state is Git-ignored and excluded from Docker builds. See the [Stage 14.2 report](reports/stage14_2.md) for architecture, failure handling, overhead measurements, and CI details.
+
 ## Memory rules
 
 - Normal target: 8–10 GB for the project
