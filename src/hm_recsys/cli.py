@@ -377,5 +377,46 @@ def log_existing_run_command(
     )
 
 
+@app.command("run-training-flow")
+def run_training_flow_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/data_medium_temporal.yaml"
+    ),
+    experiment: Annotated[str | None, typer.Option("--experiment")] = None,
+    version: Annotated[str | None, typer.Option("--version")] = None,
+    data_mode: Annotated[str, typer.Option("--data-mode")] = "existing",
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+    artifact_root: Annotated[str | None, typer.Option("--artifact-root")] = None,
+    experiment_name: Annotated[str | None, typer.Option("--experiment-name")] = None,
+) -> None:
+    """Orchestrate training, evaluation, bundling, and MLflow logging with Prefect."""
+    import json
+    import os
+
+    from hm_recsys.config import PROJECT_ROOT
+
+    prefect_home = PROJECT_ROOT / ".prefect"
+    os.environ.setdefault("PREFECT_HOME", str(prefect_home))
+    os.environ.setdefault("PREFECT_MEMO_STORE_PATH", str(prefect_home / "memo_store.toml"))
+    os.environ.setdefault("PREFECT_SERVER_ANALYTICS_ENABLED", "false")
+
+    from hm_recsys.orchestration.training import run_training_flow
+
+    typer.echo(
+        json.dumps(
+            run_training_flow(
+                config_path=config,
+                experiment=experiment,
+                version=version,
+                data_mode=data_mode,
+                tracking_uri=tracking_uri,
+                artifact_root=artifact_root,
+                experiment_name=experiment_name,
+            ),
+            indent=2,
+        )
+    )
+
+
 if __name__ == "__main__":
     app()

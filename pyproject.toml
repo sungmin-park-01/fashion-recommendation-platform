@@ -82,3 +82,11 @@ strict = true
 mypy_path = "src"
 packages = ["hm_recsys"]
 warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["prefect", "prefect.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["hm_recsys.orchestration.*"]
+disallow_untyped_decorators = false

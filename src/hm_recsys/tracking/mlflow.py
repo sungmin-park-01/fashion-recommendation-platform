@@ -394,6 +394,102 @@ def _record_failure(mlflow: Any, exc: BaseException, peak_rss_bytes: int | None 
         mlflow.log_metric("peak_rss_mb", float(peak_rss_bytes) / 1_000_000)
 
 
+def start_or_resume_run(
+    settings: MLflowSettings,
+    run_name: str,
+    tags: dict[str, str],
+    prefect_flow_run_id: str,
+) -> tuple[Any, str, str]:
+    """Create an MLflow run or reuse the existing run for a Prefect flow run ID."""
+    mlflow = _load_mlflow()
+    exp_id = _ensure_experiment(mlflow, settings)
+    client = mlflow.tracking.MlflowClient(tracking_uri=settings.tracking_uri)
+    safe_flow_id = prefect_flow_run_id.replace("'", "")
+    existing = client.search_runs(
+        experiment_ids=[exp_id],
+        filter_string=f"tags.prefect_flow_run_id = '{safe_flow_id}'",
+        max_results=1,
+    )
+    if existing:
+        run = existing[0]
+        return client, str(run.info.run_id), str(run.info.artifact_uri)
+    run_tags = {**tags, "prefect_flow_run_id": prefect_flow_run_id}
+    created = client.create_run(experiment_id=exp_id, run_name=run_name, tags=run_tags)
+    return client, str(created.info.run_id), str(created.info.artifact_uri)
+
+
+def log_payload_to_run(
+    client: Any,
+    run_id: str,
+    payload: TrackingPayload,
+    extra_tags: dict[str, str] | None = None,
+    extra_metrics: dict[str, float] | None = None,
+) -> None:
+    """Log validated tags, params, metrics, and allowlisted artifacts by explicit run ID."""
+    import time
+
+    validate_artifact_safety(payload.artifacts)
+    entities = importlib.import_module("mlflow.entities")
+    now_ms = int(time.time() * 1000)
+
+    merged_tags = {**payload.tags, **(extra_tags or {})}
+    merged_metrics = {**payload.metrics, **(extra_metrics or {})}
+    tag_items = [entities.RunTag(str(k), str(v)) for k, v in merged_tags.items()]
+    param_items = [entities.Param(str(k), str(v)) for k, v in payload.params.items()]
+    metric_items = [
+        entities.Metric(str(k), float(v), now_ms, 0) for k, v in merged_metrics.items()
+    ]
+
+    for start in range(0, max(len(tag_items), 1), 100):
+        chunk = tag_items[start : start + 100]
+        if chunk:
+            client.log_batch(run_id, tags=chunk)
+    for start in range(0, max(len(param_items), 1), 100):
+        chunk = param_items[start : start + 100]
+        if chunk:
+            client.log_batch(run_id, params=chunk)
+    for start in range(0, max(len(metric_items), 1), 1000):
+        chunk = metric_items[start : start + 1000]
+        if chunk:
+            client.log_batch(run_id, metrics=chunk)
+
+    for path, subdir in payload.artifacts:
+        client.log_artifact(run_id, str(path), artifact_path=subdir)
+    with TemporaryDirectory() as tmp:
+        config_file = Path(tmp) / "experiment_config.json"
+        config_file.write_text(json.dumps(payload.experiment_config, indent=2) + "\n")
+        client.log_artifact(run_id, str(config_file), artifact_path="metadata")
+
+
+def record_failure_to_run(
+    client: Any,
+    run_id: str,
+    exc: BaseException,
+    stage: str,
+    peak_rss_bytes: int | None = None,
+    extra_tags: dict[str, str] | None = None,
+) -> None:
+    """Record failure metadata and terminate the explicit MLflow run as FAILED."""
+    tags = {
+        "run_status": "FAILED",
+        "failure_stage": stage,
+        "failure_type": type(exc).__name__,
+        "failure_message": str(exc)[:500],
+        **(extra_tags or {}),
+    }
+    for key, value in tags.items():
+        client.set_tag(run_id, str(key), str(value))
+    if peak_rss_bytes is not None:
+        client.log_metric(run_id, "peak_rss_mb", float(peak_rss_bytes) / 1_000_000)
+    client.set_terminated(run_id, status="FAILED")
+
+
+def finish_run(client: Any, run_id: str) -> None:
+    """Terminate the explicit MLflow run as FINISHED."""
+    client.set_tag(run_id, "run_status", "FINISHED")
+    client.set_terminated(run_id, status="FINISHED")
+
+
 def _default_paths(
     cfg: dict[str, Any], run_dir: Path | None, bundle_dir: Path | None
 ) -> tuple[Path, Path]:

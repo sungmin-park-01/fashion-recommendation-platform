@@ -443,8 +443,8 @@ def train_and_score(
     )
 
 
-def run_hybrid_experiments(config_path: Path) -> Path:
-    cfg = load_config(config_path)
+def validate_hybrid_config(cfg: dict[str, Any]) -> None:
+    """Validate fixed-budget hybrid experiment configuration."""
     h = cfg["hybrid"]
     if (
         h["source_k"] != 100
@@ -457,6 +457,12 @@ def run_hybrid_experiments(config_path: Path) -> Path:
         or any(not math.isfinite(w) or w <= 0 for w in h["weights"].values())
     ):
         raise ValueError("Invalid fixed-budget hybrid experiment configuration.")
+
+
+def run_hybrid_experiments(config_path: Path) -> Path:
+    cfg = load_config(config_path)
+    h = cfg["hybrid"]
+    validate_hybrid_config(cfg)
     parent: Path = PROJECT_ROOT / cfg["paths"]["artifact_dir"] / cfg["sample"]["name"] / "hybrid"
     parent.mkdir(parents=True, exist_ok=True)
     output = parent / uuid4().hex
@@ -580,17 +586,7 @@ def run_selected_hybrid(config_path: Path, experiment: str | None = None) -> Pat
     """Train and evaluate only the configured hybrid experiment with extended features."""
     cfg = load_config(config_path)
     h = cfg["hybrid"]
-    if (
-        h["source_k"] != 100
-        or h["candidate_k"] != 100
-        or cfg["als"]["candidate_k"] != 100
-        or cfg["item_to_item"]["candidates_per_user"] != 100
-        or h["rrf_k"] <= 0
-        or h["batch_size"] < 1
-        or set(h["weights"]) != set(SOURCES)
-        or any(not math.isfinite(w) or w <= 0 for w in h["weights"].values())
-    ):
-        raise ValueError("Invalid fixed-budget hybrid experiment configuration.")
+    validate_hybrid_config(cfg)
     exp = experiment or str(cfg["serving"]["experiment"])
     if exp not in EXPERIMENTS:
         raise ValueError(f"Unsupported hybrid experiment: {exp}")

@@ -28,6 +28,15 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --group api
 
+      - name: Verify API dependency isolation
+        run: |
+          if uv export --locked --no-dev --group api --no-hashes --format requirements-txt \
+            | grep -Eiq '^(mlflow|prefect)=='; then
+            echo "MLOps packages leaked into API dependency export"
+            exit 1
+          fi
+          uv run --group api python -c "import importlib.metadata as m, sys; import hm_recsys.api.main; installed={d.metadata['Name'].lower() for d in m.distributions()}; assert 'mlflow' not in installed and 'prefect' not in installed; assert 'mlflow' not in sys.modules and 'prefect' not in sys.modules"
+
       - name: Run Ruff
         run: uv run --group api ruff check .
 
@@ -36,6 +45,41 @@ jobs:
 
       - name: Run non-integration tests
         run: uv run --group api pytest -m "not integration" -v
+
+      - name: Run integration tests
+        run: uv run --group api pytest -m integration -v
+
+  mlops:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.11.30"
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.11
+
+      - name: Install API and MLOps dependencies
+        run: uv sync --locked --group api --group mlops
+
+      - name: Run Ruff
+        run: uv run --group api --group mlops ruff check .
+
+      - name: Run mypy
+        run: uv run --group api --group mlops mypy src
+
+      - name: Run non-integration tests (including MLflow and Prefect)
+        run: uv run --group api --group mlops pytest -m "not integration" -v
+
+      - name: Run integration tests
+        run: uv run --group api --group mlops pytest -m integration -v
 
   docker:
     runs-on: ubuntu-latest
