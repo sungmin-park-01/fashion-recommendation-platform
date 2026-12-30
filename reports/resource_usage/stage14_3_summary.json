@@ -1,0 +1,598 @@
+{
+  "mode": "docker",
+  "dataset": "medium_temporal",
+  "model_version": "medium_temporal/v1-6e16972a5cd84411bcacf45051ca2749",
+  "platform": {
+    "docker_os": "Docker Desktop",
+    "docker_arch": "aarch64",
+    "docker_ncpu": 10,
+    "docker_mem_total_bytes": 8321712128,
+    "docker_server_version": "29.4.3"
+  },
+  "api_container": {
+    "name": "hm-recsys-platform-api-1",
+    "image": "hm-recsys-api:local",
+    "image_size_bytes": 273945596,
+    "image_platform": "linux/arm64",
+    "memory_limit_bytes": 2147483648,
+    "oom_killed": false,
+    "restart_count": 0
+  },
+  "postgres_container": null,
+  "prometheus_container": {
+    "name": "hm-recsys-platform-prometheus-1",
+    "image": "prom/prometheus:v3.2.1",
+    "memory_limit_bytes": 536870912,
+    "oom_killed": false,
+    "restart_count": 0
+  },
+  "seed": 42,
+  "warmup": 20,
+  "timeout_seconds": 10,
+  "keepalive": true,
+  "startup_seconds": 0.750533,
+  "model_load_ms": 80.521,
+  "first_ms": 19.877166996593587,
+  "peak_rss_bytes": 509767680,
+  "peak_api_container_bytes": 423310131,
+  "peak_prometheus_container_bytes": 22691185,
+  "peak_combined_container_bytes": 445990830,
+  "system_swap_before_bytes": 737214464,
+  "system_swap_after_bytes": 1557856256,
+  "max_system_swap_growth_bytes": 820641792,
+  "memory": {
+    "ready": {
+      "vmrss_bytes": 338243584,
+      "vmhwm_bytes": 343797760,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 242640486,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "231.4MiB / 2GiB",
+          "mem_perc": "11.30%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22659727,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.61MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 737214464
+    },
+    "warmup": {
+      "vmrss_bytes": 365289472,
+      "vmhwm_bytes": 365289472,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 261934285,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "249.8MiB / 2GiB",
+          "mem_perc": "12.20%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22659727,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.61MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 789512192
+    },
+    "run0": {
+      "vmrss_bytes": 363540480,
+      "vmhwm_bytes": 364576768,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 262668288,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "250.5MiB / 2GiB",
+          "mem_perc": "12.23%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22659727,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.61MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 797310976
+    },
+    "sequential_1000_midpoint": {
+      "vmrss_bytes": 359948288,
+      "vmhwm_bytes": 364576768,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 264031437,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "251.8MiB / 2GiB",
+          "mem_perc": "12.30%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22659727,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.61MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 797310976
+    },
+    "run1": {
+      "vmrss_bytes": 361312256,
+      "vmhwm_bytes": 364576768,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 264136294,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "251.9MiB / 2GiB",
+          "mem_perc": "12.30%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22691185,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.64MiB / 512MiB",
+          "mem_perc": "4.23%"
+        }
+      },
+      "swap_bytes": 797310976
+    },
+    "run2": {
+      "vmrss_bytes": 391348224,
+      "vmhwm_bytes": 391581696,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 295803290,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "282.1MiB / 2GiB",
+          "mem_perc": "13.77%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22691185,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.64MiB / 512MiB",
+          "mem_perc": "4.23%"
+        }
+      },
+      "swap_bytes": 797310976
+    },
+    "run3": {
+      "vmrss_bytes": 430186496,
+      "vmhwm_bytes": 430215168,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 338480333,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "322.8MiB / 2GiB",
+          "mem_perc": "15.76%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22680699,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.63MiB / 512MiB",
+          "mem_perc": "4.23%"
+        }
+      },
+      "swap_bytes": 1557856256
+    },
+    "run4": {
+      "vmrss_bytes": 509767680,
+      "vmhwm_bytes": 509767680,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 421842125,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "402.3MiB / 2GiB",
+          "mem_perc": "19.64%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22680699,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.63MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 1557856256
+    },
+    "run5": {
+      "vmrss_bytes": 504549376,
+      "vmhwm_bytes": 508977152,
+      "containers": {
+        "hm-recsys-platform-api-1": {
+          "mem_used_bytes": 423310131,
+          "mem_limit_bytes": 2147483648,
+          "mem_usage": "403.7MiB / 2GiB",
+          "mem_perc": "19.71%"
+        },
+        "hm-recsys-platform-prometheus-1": {
+          "mem_used_bytes": 22680699,
+          "mem_limit_bytes": 536870912,
+          "mem_usage": "21.63MiB / 512MiB",
+          "mem_perc": "4.22%"
+        }
+      },
+      "swap_bytes": 1557856256
+    }
+  },
+  "scenarios": [
+    {
+      "n": 100,
+      "concurrency": 1,
+      "success": 100,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 197.2075575509318,
+      "rtt_ms": {
+        "mean": 5.0426162595977075,
+        "p50": 4.361645995231811,
+        "p95": 8.942685099464143,
+        "p99": 11.16999225429032
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 5.1343759329433345,
+          "p50": 4.477583504922222,
+          "p95": 8.209207850450179,
+          "p99": 12.240754752710922
+        },
+        "new": {
+          "mean": 4.216779199487064,
+          "p50": 3.540520992828533,
+          "p95": 7.539812351024005,
+          "p99": 9.71166246876237
+        }
+      }
+    },
+    {
+      "n": 1000,
+      "concurrency": 1,
+      "success": 1000,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 237.14413247892776,
+      "rtt_ms": {
+        "mean": 4.200017572889919,
+        "p50": 4.00083301065024,
+        "p95": 5.701232707360759,
+        "p99": 7.461181672260862
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 4.269663278876881,
+          "p50": 4.048978997161612,
+          "p95": 5.722116943070431,
+          "p99": 7.461181672260862
+        },
+        "new": {
+          "mean": 3.573206219007261,
+          "p50": 3.26362549822079,
+          "p95": 4.5478454980184315,
+          "p99": 7.418605243001414
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 5,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 247.74272836041825,
+      "rtt_ms": {
+        "mean": 19.962260839602095,
+        "p50": 18.237396005133633,
+        "p95": 30.57327530550533,
+        "p99": 50.42259958951034
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 20.03930347733937,
+          "p50": 18.51791650551604,
+          "p95": 30.57327530550533,
+          "p99": 50.74209138780135
+        },
+        "new": {
+          "mean": 19.26887709996663,
+          "p50": 17.108353997173253,
+          "p95": 28.475710445491146,
+          "p99": 44.993709288246436
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 10,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 219.94550109284611,
+      "rtt_ms": {
+        "mean": 44.61616580025293,
+        "p50": 38.30006250063889,
+        "p95": 77.00896430178491,
+        "p99": 128.12454123763018
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 44.69201593391416,
+          "p50": 38.303937508317176,
+          "p95": 77.00896430178491,
+          "p99": 128.27036623915774
+        },
+        "new": {
+          "mean": 43.93351459730184,
+          "p50": 37.83795799972722,
+          "p95": 65.47882149170623,
+          "p99": 111.6315314959501
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 20,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 259.8172489893047,
+      "rtt_ms": {
+        "mean": 73.38817251009459,
+        "p50": 71.09127050352981,
+        "p95": 98.46164555710854,
+        "p99": 125.49584000385944
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 73.42332107218681,
+          "p50": 71.09127050352981,
+          "p95": 98.2798829965759,
+          "p99": 126.42014000171916
+        },
+        "new": {
+          "mean": 73.07183545126463,
+          "p50": 71.30889550899155,
+          "p95": 107.04336700946442,
+          "p99": 107.04450700708549
+        }
+      }
+    },
+    {
+      "n": 200,
+      "concurrency": 20,
+      "success": 200,
+      "timeouts": 0,
+      "error_rate": 0.0,
+      "requests_per_second": 253.3593203649207,
+      "rtt_ms": {
+        "mean": 75.30993456966826,
+        "p50": 75.93231249484234,
+        "p95": 86.1829856999975,
+        "p99": 103.03947051565041
+      },
+      "by_kind_ms": {
+        "known": {
+          "mean": 75.3794863277613,
+          "p50": 75.85460399423027,
+          "p95": 85.00873479424625,
+          "p99": 104.17472071698289
+        },
+        "new": {
+          "mean": 74.68396874683094,
+          "p50": 76.28879199182848,
+          "p95": 95.45842739316868,
+          "p99": 95.84238547977293
+        }
+      }
+    }
+  ],
+  "concurrent_parity_requests": 20,
+  "access_log_redaction_verified": true,
+  "promql_results": {
+    "total_api_requests": {
+      "query": "sum(http_requests_total)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.298,
+            "1961"
+          ]
+        }
+      ]
+    },
+    "total_recommendation_requests": {
+      "query": "sum(recommendation_requests_total)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.302,
+            "1952"
+          ]
+        }
+      ]
+    },
+    "requests_per_second_1m": {
+      "query": "sum(rate(http_requests_total[1m])) or vector(0)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.305,
+            "43.53333333333333"
+          ]
+        }
+      ]
+    },
+    "http_5xx_error_rate_5m": {
+      "query": "(sum(rate(http_requests_total{status_code=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.309,
+            "0"
+          ]
+        }
+      ]
+    },
+    "avg_http_latency_seconds_5m": {
+      "query": "(sum(rate(http_request_duration_seconds_sum{endpoint=\"/recommendations/{user_id}\"}[5m])) / clamp_min(sum(rate(http_request_duration_seconds_count{endpoint=\"/recommendations/{user_id}\"}[5m])), 1e-9)) or vector(0)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.311,
+            "0.018457349680408155"
+          ]
+        }
+      ]
+    },
+    "p50_rec_latency_seconds_5m": {
+      "query": "histogram_quantile(0.50, sum(rate(recommendation_duration_seconds_bucket[5m])) by (le))",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.312,
+            "0.004346294260795367"
+          ]
+        }
+      ]
+    },
+    "p95_rec_latency_seconds_5m": {
+      "query": "histogram_quantile(0.95, sum(rate(recommendation_duration_seconds_bucket[5m])) by (le))",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.313,
+            "0.08620019488910985"
+          ]
+        }
+      ]
+    },
+    "p99_rec_latency_seconds_5m": {
+      "query": "histogram_quantile(0.99, sum(rate(recommendation_duration_seconds_bucket[5m])) by (le))",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.315,
+            "0.0984353853807636"
+          ]
+        }
+      ]
+    },
+    "fallback_ratio_total": {
+      "query": "(sum(recommendation_fallback_total) or vector(0)) / clamp_min(sum(recommendation_requests_total), 1)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.316,
+            "0.10040983606557377"
+          ]
+        }
+      ]
+    },
+    "model_loaded": {
+      "query": "model_loaded",
+      "result": [
+        {
+          "metric": {
+            "__name__": "model_loaded",
+            "instance": "api:8000",
+            "job": "hm-recsys-api"
+          },
+          "value": [
+            1798606352.317,
+            "1"
+          ]
+        }
+      ]
+    },
+    "model_load_duration_seconds": {
+      "query": "model_load_duration_seconds",
+      "result": [
+        {
+          "metric": {
+            "__name__": "model_load_duration_seconds",
+            "instance": "api:8000",
+            "job": "hm-recsys-api"
+          },
+          "value": [
+            1798606352.318,
+            "0.08052129100002503"
+          ]
+        }
+      ]
+    },
+    "api_process_rss_bytes": {
+      "query": "process_resident_memory_bytes{job=\"hm-recsys-api\"}",
+      "result": [
+        {
+          "metric": {
+            "__name__": "process_resident_memory_bytes",
+            "instance": "api:8000",
+            "job": "hm-recsys-api"
+          },
+          "value": [
+            1798606352.319,
+            "499621888"
+          ]
+        }
+      ]
+    },
+    "api_process_cpu_seconds_total": {
+      "query": "process_cpu_seconds_total{job=\"hm-recsys-api\"}",
+      "result": [
+        {
+          "metric": {
+            "__name__": "process_cpu_seconds_total",
+            "instance": "api:8000",
+            "job": "hm-recsys-api"
+          },
+          "value": [
+            1798606352.32,
+            "9.93"
+          ]
+        }
+      ]
+    },
+    "recommendation_errors_total": {
+      "query": "sum(recommendation_errors_total) by (error_type)",
+      "result": [
+        {
+          "metric": {
+            "error_type": "validation_error"
+          },
+          "value": [
+            1798606352.321,
+            "1"
+          ]
+        }
+      ]
+    },
+    "unmatched_requests_total": {
+      "query": "sum(http_requests_total{endpoint=\"unmatched\"}) or vector(0)",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1798606352.321,
+            "1"
+          ]
+        }
+      ]
+    }
+  },
+  "endpoint_labels": [
+    "/health",
+    "/metrics",
+    "/model-info",
+    "/ready",
+    "/recommendations/{user_id}",
+    "/similar-items/{item_id}",
+    "unmatched"
+  ],
+  "metrics_privacy_verified": true
+}

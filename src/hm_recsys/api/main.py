@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi import Path as ApiPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.routing import Match
 
 from hm_recsys import __version__
 from hm_recsys.api.schemas import (
@@ -25,6 +26,7 @@ from hm_recsys.api.schemas import (
     SimilarItems,
 )
 from hm_recsys.config import PROJECT_ROOT, load_config
+from hm_recsys.monitoring.metrics import APIMetrics
 from hm_recsys.serving import ModelBundle, Recommender
 
 log = logging.getLogger("uvicorn.error")
@@ -53,13 +55,24 @@ def service(request: Request) -> Service:
     return state
 
 
+def _match_route_template(app: FastAPI, request: Request, metrics: APIMetrics) -> str:
+    for route in app.routes:
+        match, _ = route.matches(request.scope)
+        if match == Match.FULL:
+            return metrics.normalize_route(getattr(route, "path", None))
+    return "unmatched"
+
+
 def create_app(path: Path | None = None) -> FastAPI:
+    metrics = APIMetrics()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Uvicorn's default access record contains the unredacted request target.
         access = logging.getLogger("uvicorn.access")
         disabled = access.disabled
         access.disabled = True
+        metrics.set_model_unloaded()
         try:
             started = perf_counter()
             try:
@@ -68,17 +81,21 @@ def create_app(path: Path | None = None) -> FastAPI:
                 log.exception("Model bundle initialization failed")
                 raise
             app.state.service = Service(Recommender(bundle), datetime.now(UTC))
+            load_seconds = perf_counter() - started
+            metrics.set_model_loaded(load_seconds)
             log.info(
                 "model_ready version=%s load_ms=%.3f",
                 bundle.manifest["model_version"],
-                (perf_counter() - started) * 1000,
+                load_seconds * 1000,
             )
             yield
         finally:
             app.state.service = None
+            metrics.set_model_unloaded()
             access.disabled = disabled
 
     app = FastAPI(title="H&M Recommendation API", version=__version__, lifespan=lifespan)
+    app.state.metrics = metrics
 
     @app.middleware("http")
     async def observe(
@@ -86,20 +103,31 @@ def create_app(path: Path | None = None) -> FastAPI:
     ) -> Response:
         started = perf_counter()
         request_id = uuid4().hex
+        method = metrics.normalize_method(request.method)
+        endpoint = _match_route_template(app, request, metrics)
+        in_progress = metrics.http_requests_in_progress.labels(method=method, endpoint=endpoint)
+        in_progress.inc()
+        response: Response | None = None
         try:
             response = await call_next(request)
         except Exception as exc:
             log.error("request_failed request_id=%s exception=%s", request_id, type(exc).__name__)
             response = JSONResponse({"detail": "Internal server error"}, status_code=500)
+        finally:
+            in_progress.dec()
+        duration_seconds = perf_counter() - started
         response.headers["X-Request-ID"] = request_id
+        metrics.record_http(method, endpoint, response.status_code, duration_seconds)
+        if endpoint == "/recommendations/{user_id}" and response.status_code >= 400:
+            metrics.record_recommendation_error(response.status_code)
         state = getattr(app.state, "service", None)
         log.info(
             "method=%s route=%s status=%d duration_ms=%.3f model_version=%s "
             "fallback=%s request_id=%s",
             request.method,
-            getattr(request.scope.get("route"), "path", "unmatched"),
+            endpoint,
             response.status_code,
-            (perf_counter() - started) * 1000,
+            duration_seconds * 1000,
             state.engine.bundle.manifest["model_version"] if state else "-",
             getattr(request.state, "fallback", "-"),
             request_id,
@@ -113,6 +141,11 @@ def create_app(path: Path | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics() -> Response:
+        body, content_type = metrics.render()
+        return Response(content=body, media_type=content_type)
 
     @app.get("/ready")
     def ready(s: Annotated[Service, Depends(service)]) -> Ready:
@@ -152,6 +185,9 @@ def create_app(path: Path | None = None) -> FastAPI:
         cold = user_id not in s.engine.bundle.als.user_indices
         items = [Recommendation(**{**r, "article_id": f"{r['article_id']:010d}"}) for r in raw]
         fallback = cold or any(r.is_fallback for r in items)
+        strategy: str = "popularity" if cold else "hybrid"
+        engine_seconds = perf_counter() - started
+        metrics.record_recommendation(strategy, fallback, engine_seconds)
         request.state.fallback = fallback
         return Recommendations(
             user_id=user_id,
@@ -161,7 +197,7 @@ def create_app(path: Path | None = None) -> FastAPI:
             requested_k=k,
             returned_count=len(items),
             recommendations=items,
-            latency_ms=(perf_counter() - started) * 1000,
+            latency_ms=engine_seconds * 1000,
         )
 
     @app.get("/similar-items/{item_id}")

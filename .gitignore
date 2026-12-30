@@ -36,6 +36,7 @@ reports/resource_usage/*.json
 !reports/resource_usage/stage13_medium.json
 !reports/resource_usage/stage14_1_summary.json
 !reports/resource_usage/stage14_2_summary.json
+!reports/resource_usage/stage14_3_summary.json
 
 # Notebooks
 .ipynb_checkpoints/
