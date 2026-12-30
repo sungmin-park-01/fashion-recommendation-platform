@@ -109,5 +109,12 @@ jobs:
           POSTGRES_PASSWORD: ci-test-only
         run: docker compose config -q
 
+      - name: Validate Prometheus configuration
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            prom/prometheus:v3.2.1 check config /etc/prometheus/prometheus.yml
+
       - name: Run synthetic container smoke test
         run: uv run --group api python scripts/smoke_docker.py --image hm-recsys-api:ci
+ 

@@ -304,6 +304,7 @@ def benchmark_docker(
     base_url: str,
     container: str,
     postgres_container: str | None = None,
+    prometheus_container: str | None = None,
     startup_seconds: float | None = None,
     max_concurrency: int = 20,
 ):
@@ -321,15 +322,22 @@ def benchmark_docker(
     image_inspect = json.loads(
         subprocess.check_output(["docker", "image", "inspect", image_ref], text=True)
     )[0]
-    containers = [container] + ([postgres_container] if postgres_container else [])
+    containers = [
+        container,
+        *([postgres_container] if postgres_container else []),
+        *([prometheus_container] if prometheus_container else []),
+    ]
     checkpoints = {}
     peak_rss = 0
     peak_container_bytes = 0
+    peak_prom_container_bytes = 0
+    peak_combined_bytes = 0
     swap_before = psutil.swap_memory().used
     max_swap_growth = 0
 
     def checkpoint(name):
-        nonlocal peak_rss, peak_container_bytes, max_swap_growth
+        nonlocal peak_rss, peak_container_bytes, peak_prom_container_bytes
+        nonlocal peak_combined_bytes, max_swap_growth
         proc_mem = _proc_status_bytes(container)
         stats = _docker_mem_stats(containers)
         swap = psutil.swap_memory().used
@@ -339,6 +347,12 @@ def benchmark_docker(
             peak_container_bytes = max(
                 peak_container_bytes, int(stats[container]["mem_used_bytes"])
             )
+        if prometheus_container and prometheus_container in stats:
+            peak_prom_container_bytes = max(
+                peak_prom_container_bytes, int(stats[prometheus_container]["mem_used_bytes"])
+            )
+        combined = sum(int(v["mem_used_bytes"]) for v in stats.values())
+        peak_combined_bytes = max(peak_combined_bytes, combined)
         checkpoints[name] = dict(
             **proc_mem,
             containers=stats,
@@ -412,6 +426,19 @@ def benchmark_docker(
             restart_count=pg_inspect["RestartCount"],
         )
 
+    prom_info = None
+    if prometheus_container:
+        pr_inspect = json.loads(
+            subprocess.check_output(["docker", "inspect", prometheus_container], text=True)
+        )[0]
+        prom_info = dict(
+            name=prometheus_container,
+            image=pr_inspect["Config"]["Image"],
+            memory_limit_bytes=pr_inspect["HostConfig"]["Memory"],
+            oom_killed=pr_inspect["State"]["OOMKilled"],
+            restart_count=pr_inspect["RestartCount"],
+        )
+
     result = dict(
         mode="docker",
         dataset=manifest["dataset_name"],
@@ -425,6 +452,7 @@ def benchmark_docker(
         ),
         api_container=container_info,
         postgres_container=pg_info,
+        prometheus_container=prom_info,
         seed=42,
         warmup=20,
         timeout_seconds=10,
@@ -434,6 +462,8 @@ def benchmark_docker(
         first_ms=first_ms,
         peak_rss_bytes=peak_rss,
         peak_api_container_bytes=peak_container_bytes,
+        peak_prometheus_container_bytes=peak_prom_container_bytes or None,
+        peak_combined_container_bytes=peak_combined_bytes,
         system_swap_before_bytes=swap_before,
         system_swap_after_bytes=psutil.swap_memory().used,
         max_system_swap_growth_bytes=max_swap_growth,
@@ -454,6 +484,7 @@ if __name__ == "__main__":
     parser.add_argument("--base-url", type=str, default=None)
     parser.add_argument("--container", type=str, default=None)
     parser.add_argument("--postgres-container", type=str, default=None)
+    parser.add_argument("--prometheus-container", type=str, default=None)
     parser.add_argument("--startup-seconds", type=float, default=None)
     parser.add_argument("--max-concurrency", type=int, default=20)
     args = parser.parse_args()
@@ -466,6 +497,7 @@ if __name__ == "__main__":
             args.base_url,
             args.container,
             args.postgres_container,
+            args.prometheus_container,
             args.startup_seconds,
             args.max_concurrency,
         )

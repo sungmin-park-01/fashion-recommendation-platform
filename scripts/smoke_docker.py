@@ -220,6 +220,30 @@ def run_smoke(image: str) -> None:
                 assert client.get("/recommendations/x?k=0").status_code == 422
                 assert client.get("/recommendations/x?k=11").status_code == 422
 
+                metrics_resp = client.get("/metrics")
+                assert metrics_resp.status_code == 200
+                assert "text/plain" in metrics_resp.headers.get("content-type", "")
+                metrics_text = metrics_resp.text
+                for required_metric in (
+                    "http_requests_total",
+                    "recommendation_requests_total",
+                    "recommendation_fallback_total",
+                    "recommendation_errors_total",
+                    "http_request_duration_seconds_bucket",
+                    "recommendation_duration_seconds_bucket",
+                    "model_loaded 1.0",
+                    "model_load_duration_seconds",
+                    "process_resident_memory_bytes",
+                    "process_cpu_seconds_total",
+                ):
+                    assert required_metric in metrics_text, (
+                        f"Missing metric in /metrics: {required_metric}"
+                    )
+                for forbidden in ("ci-new-user", "0000000100"):
+                    assert forbidden not in metrics_text, (
+                        f"Sensitive identifier leaked in /metrics: {forbidden}"
+                    )
+
             # Verify graceful shutdown and log redaction.
             subprocess.check_call(
                 ["docker", "stop", "-t", "15", good_name], stdout=subprocess.DEVNULL

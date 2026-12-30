@@ -186,6 +186,46 @@ uv run --group mlops prefect server start --host 127.0.0.1 --port 4200
 
 Each flow run links its `prefect_flow_run_id` and `mlflow_run_id` (tagged `orchestrator=prefect` in MLflow UI) and writes `mlflow_tracking.json` inside the new hybrid run directory without touching existing serving bundles. Local `.prefect/` state is Git-ignored and excluded from Docker builds. See the [Stage 14.2 report](reports/stage14_2.md) for architecture, failure handling, overhead measurements, and CI details.
 
+## Prometheus service monitoring
+
+Run the API together with Prometheus (without needing PostgreSQL, MLflow, or Prefect):
+
+```bash
+docker compose up -d --build api prometheus
+```
+
+- Prometheus UI: `http://127.0.0.1:9090` (Targets: `Status -> Target health`, PromQL: `Query`)
+- Raw API metrics: `curl -sS http://127.0.0.1:8000/metrics | head -n 40`
+
+Generate sample normal, cold-user fallback, validation-error, and unmatched-route requests:
+
+```bash
+curl -sS 'http://127.0.0.1:8000/recommendations/stage14-example?k=3'
+curl -sS 'http://127.0.0.1:8000/recommendations/stage14-example?k=0'   # 422 validation_error
+curl -sS 'http://127.0.0.1:8000/does-not-exist/probe'                  # 404 unmatched
+```
+
+Wait 15 seconds for the next scrape, then run these PromQL expressions in the UI:
+
+```promql
+sum(http_requests_total)
+sum(rate(http_requests_total[1m])) or vector(0)
+(sum(rate(http_requests_total{status_code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+(sum(rate(http_request_duration_seconds_sum{endpoint="/recommendations/{user_id}"}[5m])) / clamp_min(sum(rate(http_request_duration_seconds_count{endpoint="/recommendations/{user_id}"}[5m])), 1e-9)) or vector(0)
+histogram_quantile(0.95, sum(rate(recommendation_duration_seconds_bucket[5m])) by (le))
+(sum(recommendation_fallback_total) or vector(0)) / clamp_min(sum(recommendation_requests_total), 1)
+model_loaded
+process_resident_memory_bytes{job="hm-recsys-api"}
+```
+
+Stop monitoring services (preserves `prometheus_data` volume):
+
+```bash
+docker compose down
+```
+
+See the [Stage 14.3 report](reports/stage14_3.md) for metric definitions, histogram buckets, benchmarks, privacy verification, and CI details.
+
 ## Memory rules
 
 - Normal target: 8–10 GB for the project
