@@ -1,0 +1,5 @@
+dataset,protocol,total_distinct_pairs,hit_top_10,in_candidates_missed_top_10,already_purchased_seen,out_of_catalog_historical_item,new_item_unseen_before_cutoff,cold_user_missed_in_candidates,eligible_known_user_missed_in_candidates,missed_by_ranker,dropped_by_reranking,dataset_name
+small_temporal,frozen_serving_bundle,1577,8,23,21,379,764,28,354,22,1,small_temporal
+small_temporal,pre_test_refreshed,1577,8,28,26,379,764,28,344,26,2,small_temporal
+medium_temporal,frozen_serving_bundle,6337,43,202,101,2127,1560,235,2069,200,2,medium_temporal
+medium_temporal,pre_test_refreshed,6337,64,246,138,2127,1560,212,1990,244,2,medium_temporal

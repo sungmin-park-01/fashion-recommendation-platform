@@ -226,6 +226,19 @@ docker compose down
 
 See the [Stage 14.3 report](reports/stage14_3.md) for metric definitions, histogram buckets, benchmarks, privacy verification, and CI details.
 
+## Final held-out test evaluation
+
+Evaluate the frozen Stage 11 serving bundles (and optional pre-test refreshed sensitivity check) on held-out `test.parquet` (`2020-09-09..2020-09-22`) without retraining or modifying serving pins:
+
+```bash
+export POLARS_MAX_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
+uv run --no-sync hm-recsys evaluate-final-test --config configs/data_small_temporal.yaml --protocol frozen_serving_bundle
+uv run --no-sync hm-recsys evaluate-final-test --config configs/data_medium_temporal.yaml --protocol frozen_serving_bundle
+uv run --no-sync hm-recsys evaluate-final-test --config configs/data_medium_temporal.yaml --protocol pre_test_refreshed
+```
+
+Aggregate CSVs are written under `reports/stage15_1/` and logged to MLflow experiment `hm-recsys-final-evaluation`. See the [Stage 15.1 report](reports/stage15_1.md) for full results, bootstrap confidence intervals, failure analysis, and limitations.
+
 ## Memory rules
 
 - Normal target: 8–10 GB for the project

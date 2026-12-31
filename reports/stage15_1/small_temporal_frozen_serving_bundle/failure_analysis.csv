@@ -1,0 +1,2 @@
+dataset,protocol,total_distinct_pairs,hit_top_10,in_candidates_missed_top_10,already_purchased_seen,out_of_catalog_historical_item,new_item_unseen_before_cutoff,cold_user_missed_in_candidates,eligible_known_user_missed_in_candidates,missed_by_ranker,dropped_by_reranking
+small_temporal,frozen_serving_bundle,1577,8,23,21,379,764,28,354,22,1
