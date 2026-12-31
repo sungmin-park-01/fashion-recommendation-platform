@@ -418,5 +418,40 @@ def run_training_flow_command(
     )
 
 
+@app.command("evaluate-final-test")
+def evaluate_final_test_command(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/data_medium_temporal.yaml"
+    ),
+    protocol: Annotated[str, typer.Option("--protocol")] = "frozen_serving_bundle",
+    output_dir: Annotated[Path | None, typer.Option("--output-dir")] = None,
+    log_mlflow: Annotated[bool, typer.Option("--log-mlflow/--no-log-mlflow")] = True,
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+    artifact_root: Annotated[str | None, typer.Option("--artifact-root")] = None,
+    experiment_name: Annotated[str, typer.Option("--experiment-name")] = (
+        "hm-recsys-final-evaluation"
+    ),
+) -> None:
+    """Evaluate frozen models on held-out test.parquet and log aggregate results."""
+    import json
+
+    from hm_recsys.pipelines.final_evaluation import run_final_evaluation
+
+    typer.echo(
+        json.dumps(
+            run_final_evaluation(
+                config_path=config,
+                protocol=protocol,
+                output_dir=output_dir,
+                log_mlflow=log_mlflow,
+                tracking_uri=tracking_uri,
+                artifact_root=artifact_root,
+                experiment_name=experiment_name,
+            ),
+            indent=2,
+        )
+    )
+
+
 if __name__ == "__main__":
     app()

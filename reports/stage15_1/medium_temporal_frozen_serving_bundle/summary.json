@@ -1,0 +1,107 @@
+{
+  "dataset_name": "medium_temporal",
+  "protocol": "frozen_serving_bundle",
+  "snapshot_id": "medium_temporal-56a3187b2c28b56e",
+  "model_version": "medium_temporal/v1-6e16972a5cd84411bcacf45051ca2749",
+  "final_model_name": "hybrid_e_lgbm_reranked",
+  "feature_cutoff": "2020-08-26",
+  "evaluation_period": "2020-09-09..2020-09-22",
+  "test_users": 1861,
+  "test_distinct_pairs": 6337,
+  "catalog_items": 30000,
+  "integrity": {
+    "snapshot_id": "medium_temporal-56a3187b2c28b56e",
+    "dataset_name": "medium_temporal",
+    "boundaries": {
+      "label_start": "2020-08-12",
+      "validation_start": "2020-08-26",
+      "test_start": "2020-09-09"
+    },
+    "end_date": "2020-09-22",
+    "splits": {
+      "train": {
+        "rows": 399976,
+        "users": 19012,
+        "items": 30000,
+        "min_date": "2018-09-20",
+        "max_date": "2020-08-11",
+        "sha256": "b437412019a388302be4f8d1e75325339456cedcc79152f3d0cd46bd7810ec62"
+      },
+      "ranker_label": {
+        "rows": 7550,
+        "users": 1896,
+        "items": 3997,
+        "min_date": "2020-08-12",
+        "max_date": "2020-08-25",
+        "sha256": "ad28e59eaf73b8a3eae477b9e6b8b78af802ba456016f92dd9469aea63173e17"
+      },
+      "validation": {
+        "rows": 8404,
+        "users": 2119,
+        "items": 3986,
+        "min_date": "2020-08-26",
+        "max_date": "2020-09-08",
+        "sha256": "ea848818953d59c3c95dbe0f15154e7907bb7f604094800bc4f5b87f3419787e"
+      },
+      "test": {
+        "rows": 7136,
+        "users": 1861,
+        "items": 3544,
+        "min_date": "2020-09-09",
+        "max_date": "2020-09-22",
+        "sha256": "2474b0219e8131399b37b4b86ef69ccf5b779d0275d10921ebd7469d6699ce33"
+      }
+    },
+    "catalog_items": 30000,
+    "leakage_checks": {
+      "train_before_label": true,
+      "label_before_validation": true,
+      "validation_before_test": true
+    }
+  },
+  "final_model_metrics": {
+    "recall_at_100": 0.041821671343221366,
+    "recall_at_10": 0.007004713747056574,
+    "ndcg_at_10": 0.005217064359509375,
+    "hit_rate_at_10": 0.022568511552928532,
+    "coverage_at_10": 0.021633333333333334,
+    "diversity_at_10": 0.9190638247059526,
+    "eligible_recall_at_100": 0.10150345781748113,
+    "eligible_recall_at_10": 0.017090154904752217,
+    "eligible_ndcg_at_10": 0.010691479077069133,
+    "eligible_hit_rate_at_10": 0.03523489932885906,
+    "short_lists": 0.0,
+    "recommendation_count": 10.0
+  },
+  "failure_analysis": {
+    "total_distinct_pairs": 6337,
+    "hit_top_10": 43,
+    "in_candidates_missed_top_10": 202,
+    "already_purchased_seen": 101,
+    "out_of_catalog_historical_item": 2127,
+    "new_item_unseen_before_cutoff": 1560,
+    "cold_user_missed_in_candidates": 235,
+    "eligible_known_user_missed_in_candidates": 2069,
+    "missed_by_ranker": 200,
+    "dropped_by_reranking": 2
+  },
+  "efficiency": {
+    "users_measured": 1861,
+    "warmup_requests": 20,
+    "mean_ms": 2.6069139592071284,
+    "p50_ms": 2.462000004015863,
+    "p95_ms": 3.998999993200414,
+    "p99_ms": 5.260500003350912,
+    "determinism_verified_users": 50,
+    "deterministic": true
+  },
+  "resources": {
+    "peak_rss_bytes": 447365120,
+    "system_swap_before_bytes": 1601830912,
+    "system_swap_after_bytes": 1601830912,
+    "system_swap_change_bytes": 0,
+    "max_system_swap_increase_bytes": 0,
+    "elapsed_seconds": 20.42459583299933
+  },
+  "mlflow_run_id": "366ad2b761be4ea9a22db8d913882733"
+}

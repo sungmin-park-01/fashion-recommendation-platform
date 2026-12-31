@@ -1,0 +1,107 @@
+{
+  "dataset_name": "small_temporal",
+  "protocol": "pre_test_refreshed",
+  "snapshot_id": "small_temporal-8b63d485e89d3ab4",
+  "model_version": "small_temporal/v1-e1078231d8fb45d2bd0c414f32c37e1c+refreshed-2020-09-09",
+  "final_model_name": "hybrid_b_lgbm_reranked",
+  "feature_cutoff": "2020-09-09",
+  "evaluation_period": "2020-09-09..2020-09-22",
+  "test_users": 448,
+  "test_distinct_pairs": 1577,
+  "catalog_items": 10000,
+  "integrity": {
+    "snapshot_id": "small_temporal-8b63d485e89d3ab4",
+    "dataset_name": "small_temporal",
+    "boundaries": {
+      "label_start": "2020-08-12",
+      "validation_start": "2020-08-26",
+      "test_start": "2020-09-09"
+    },
+    "end_date": "2020-09-22",
+    "splits": {
+      "train": {
+        "rows": 71328,
+        "users": 4452,
+        "items": 10000,
+        "min_date": "2018-09-20",
+        "max_date": "2020-08-11",
+        "sha256": "8c2f52101993307b664a2ae08782f4bdf83f2b18ca7c5d6fc3c1f2845f4a32c9"
+      },
+      "ranker_label": {
+        "rows": 1755,
+        "users": 437,
+        "items": 1301,
+        "min_date": "2020-08-12",
+        "max_date": "2020-08-25",
+        "sha256": "0715bf9a0e804979b854a1ab34aef40e539dd57f57eb22e5e6814d2b4d631421"
+      },
+      "validation": {
+        "rows": 2085,
+        "users": 525,
+        "items": 1459,
+        "min_date": "2020-08-26",
+        "max_date": "2020-09-08",
+        "sha256": "9a50d91547dc5fedcabdb69607004afd71141f19e527aa1430030195b089767c"
+      },
+      "test": {
+        "rows": 1778,
+        "users": 448,
+        "items": 1242,
+        "min_date": "2020-09-09",
+        "max_date": "2020-09-22",
+        "sha256": "2e3603d8c3770588490ee0fac58c664150b8a2cd260712d44db65e5e41d2677f"
+      }
+    },
+    "catalog_items": 10000,
+    "leakage_checks": {
+      "train_before_label": true,
+      "label_before_validation": true,
+      "validation_before_test": true
+    }
+  },
+  "final_model_metrics": {
+    "recall_at_100": 0.029599752925645782,
+    "recall_at_10": 0.01017750850340136,
+    "ndcg_at_10": 0.007209031707573519,
+    "hit_rate_at_10": 0.017857142857142856,
+    "coverage_at_10": 0.11570000000000001,
+    "diversity_at_10": 0.9041666666666667,
+    "eligible_recall_at_100": 0.09436274509803921,
+    "eligible_recall_at_10": 0.02591036414565826,
+    "eligible_ndcg_at_10": 0.015656474481423967,
+    "eligible_hit_rate_at_10": 0.03361344537815126,
+    "short_lists": 0.0,
+    "recommendation_count": 10.0
+  },
+  "failure_analysis": {
+    "total_distinct_pairs": 1577,
+    "hit_top_10": 8,
+    "in_candidates_missed_top_10": 28,
+    "already_purchased_seen": 26,
+    "out_of_catalog_historical_item": 379,
+    "new_item_unseen_before_cutoff": 764,
+    "cold_user_missed_in_candidates": 28,
+    "eligible_known_user_missed_in_candidates": 344,
+    "missed_by_ranker": 26,
+    "dropped_by_reranking": 2
+  },
+  "efficiency": {
+    "users_measured": 448,
+    "warmup_requests": 20,
+    "mean_ms": 2.064366520049329,
+    "p50_ms": 2.0111254998482764,
+    "p95_ms": 2.777722696191631,
+    "p99_ms": 3.2019090018002303,
+    "determinism_verified_users": 50,
+    "deterministic": true
+  },
+  "resources": {
+    "peak_rss_bytes": 344424448,
+    "system_swap_before_bytes": 1601830912,
+    "system_swap_after_bytes": 1601830912,
+    "system_swap_change_bytes": 0,
+    "max_system_swap_increase_bytes": 0,
+    "elapsed_seconds": 5.012031833000947
+  },
+  "mlflow_run_id": "e7e342a0d1754e8f9137595a02bd3bd4"
+}
